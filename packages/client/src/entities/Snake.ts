@@ -11,6 +11,8 @@ export class Snake {
   private isAlive: boolean = true;
   private path: Position[] = [];
   private pathIndex: number = 0;
+  private aliveTime: number = 0;
+  private hasStartedMoving: boolean = false;
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     this.scene = scene;
@@ -41,14 +43,30 @@ export class Snake {
     }
   }
 
-  update(pointer: Position) {
+  update(pointer: Position, delta: number) {
     if (!this.isAlive) return;
+
+    // Update alive time
+    this.aliveTime += delta;
 
     // Update target position to follow pointer
     this.targetPosition = pointer;
 
-    // Calculate angle to target
+    // Check if mouse has moved significantly from the center
     const head = this.segments[0];
+    if (!this.hasStartedMoving) {
+      const distanceFromStart = Phaser.Math.Distance.Between(
+        pointer.x, pointer.y, 
+        GameConfig.GAME_WIDTH / 2, GameConfig.GAME_HEIGHT / 2
+      );
+      if (distanceFromStart > 50) {
+        this.hasStartedMoving = true;
+      } else {
+        return; // Don't move until player moves mouse
+      }
+    }
+
+    // Calculate angle to target
     const dx = this.targetPosition.x - head.x;
     const dy = this.targetPosition.y - head.y;
     const targetAngle = Math.atan2(dy, dx);
@@ -60,7 +78,7 @@ export class Snake {
     this.currentAngle += angleDiff * GameConfig.SNAKE_TURN_SPEED;
 
     // Move head
-    const moveDistance = this.speed * (1 / 60); // Assuming 60 FPS
+    const moveDistance = this.speed * (delta / 1000); // Convert delta from ms to seconds
     const newHeadX = head.x + Math.cos(this.currentAngle) * moveDistance;
     const newHeadY = head.y + Math.sin(this.currentAngle) * moveDistance;
 
@@ -77,10 +95,18 @@ export class Snake {
 
     // Handle boundary wrapping if enabled
     if (!GameConfig.BOUNDARY_COLLISION) {
-      if (head.x < 0) head.x = GameConfig.GAME_WIDTH;
-      if (head.x > GameConfig.GAME_WIDTH) head.x = 0;
-      if (head.y < 0) head.y = GameConfig.GAME_HEIGHT;
-      if (head.y > GameConfig.GAME_HEIGHT) head.y = 0;
+      if (head.x < 0) {
+        head.x = GameConfig.GAME_WIDTH - 1;
+      } else if (head.x >= GameConfig.GAME_WIDTH) {
+        head.x = 0;
+      }
+      
+      if (head.y < 0) {
+        head.y = GameConfig.GAME_HEIGHT - 1;
+      } else if (head.y >= GameConfig.GAME_HEIGHT) {
+        head.y = 0;
+      }
+      
       head.sprite.setPosition(head.x, head.y);
     }
 
@@ -134,6 +160,9 @@ export class Snake {
 
   checkSelfCollision(): boolean {
     if (!GameConfig.SELF_COLLISION) return false;
+    
+    // Grace period: Don't check collision for first 2 seconds
+    if (this.aliveTime < 2000) return false;
     
     const head = this.segments[0];
     

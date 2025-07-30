@@ -18,6 +18,7 @@ export class GameScene extends Phaser.Scene {
   private lengthText!: Phaser.GameObjects.Text;
   private speedText!: Phaser.GameObjects.Text;
   private pointerPosition: Position = { x: 0, y: 0 };
+  private startText?: Phaser.GameObjects.Text;
 
   constructor() {
     super({ key: 'GameScene' });
@@ -50,13 +51,47 @@ export class GameScene extends Phaser.Scene {
       x: GameConfig.GAME_WIDTH / 2, 
       y: GameConfig.GAME_HEIGHT / 2 
     };
+
+    // Add start instruction
+    this.startText = this.add.text(
+      GameConfig.GAME_WIDTH / 2,
+      GameConfig.GAME_HEIGHT / 2 + 100,
+      'Move your mouse to start!',
+      {
+        fontSize: '32px',
+        fontFamily: GameConfig.UI_FONT_FAMILY,
+        color: '#FFFF00'
+      }
+    ).setOrigin(0.5);
+
+    // Pulsing animation
+    this.tweens.add({
+      targets: this.startText,
+      scale: { from: 0.9, to: 1.1 },
+      duration: 1000,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut'
+    });
   }
 
   update(time: number, delta: number) {
     if (this.gameState.isGameOver || this.gameState.isPaused) return;
 
+    // Hide start text when player moves mouse
+    if (this.startText && this.startText.visible) {
+      const distanceFromStart = Phaser.Math.Distance.Between(
+        this.pointerPosition.x, this.pointerPosition.y,
+        GameConfig.GAME_WIDTH / 2, GameConfig.GAME_HEIGHT / 2
+      );
+      if (distanceFromStart > 50) {
+        this.startText.destroy();
+        this.startText = undefined;
+      }
+    }
+
     // Update snake
-    this.snake.update(this.pointerPosition);
+    this.snake.update(this.pointerPosition, delta);
 
     // Check collisions
     this.checkCollisions();

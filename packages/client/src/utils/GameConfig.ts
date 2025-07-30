@@ -5,7 +5,7 @@ export const GameConfig = {
   
   // Snake configuration
   SNAKE_INITIAL_SIZE: 5,
-  SNAKE_SEGMENT_SIZE: 15,
+  SNAKE_SEGMENT_SIZE: 20,
   SNAKE_INITIAL_SPEED: 200,
   SNAKE_MAX_SPEED: 400,
   SNAKE_SPEED_INCREMENT: 10,
@@ -26,11 +26,11 @@ export const GameConfig = {
   
   // Colors
   COLORS: {
-    SNAKE_HEAD: 0x4CAF50,
-    SNAKE_BODY: 0x388E3C,
-    FOOD: 0xFFC107,
-    SPECIAL_FOOD: 0xFF5722,
-    BACKGROUND: 0x121212,
+    SNAKE_HEAD: 0x00FF00,  // Bright green
+    SNAKE_BODY: 0x00CC00,  // Slightly darker green
+    FOOD: 0xFFFF00,        // Bright yellow
+    SPECIAL_FOOD: 0xFF0080, // Hot pink
+    BACKGROUND: 0x0a0a0a,   // Very dark
     GRID: 0x1a1a1a,
   },
   
