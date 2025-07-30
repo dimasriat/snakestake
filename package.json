@@ -1,0 +1,23 @@
+{
+  "name": "snakestake",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "dev": "pnpm --filter @snakestake/client dev",
+    "build": "pnpm --filter @snakestake/client build",
+    "preview": "pnpm --filter @snakestake/client preview",
+    "typecheck": "pnpm --filter @snakestake/client typecheck",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "devDependencies": {
+    "@types/node": "^20.14.10",
+    "prettier": "^3.3.3",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.5.3",
+    "vitest": "^2.0.3"
+  },
+  "license": "ISC"
+}
