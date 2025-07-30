@@ -27,8 +27,23 @@ export class GameScene extends Phaser.Scene {
   constructor() {
     super({ key: 'GameScene' });
   }
+  
+  init() {
+    // Ensure clean initialization
+    this.gameState = {
+      score: 0,
+      highScore: 0,
+      isGameOver: false,
+      isPaused: false,
+      currentSpeed: GameConfig.SNAKE_INITIAL_SPEED
+    };
+  }
 
   create() {
+    // Load and preserve high score
+    const savedHighScore = localStorage.getItem(GameConfig.HIGH_SCORE_KEY);
+    this.gameState.highScore = savedHighScore ? parseInt(savedHighScore) : 0;
+
     // Set up game world bounds
     this.physics.world.setBounds(0, 0, GameConfig.WORLD_WIDTH, GameConfig.WORLD_HEIGHT);
     
@@ -39,18 +54,15 @@ export class GameScene extends Phaser.Scene {
     // Create grid for the entire world
     this.createGrid();
 
-    // Load high score
-    const savedHighScore = localStorage.getItem(GameConfig.HIGH_SCORE_KEY);
-    this.gameState.highScore = savedHighScore ? parseInt(savedHighScore) : 0;
-
     // Create entities
     this.snake = new Snake(this, GameConfig.WORLD_WIDTH / 2, GameConfig.WORLD_HEIGHT / 2);
     this.boundary = new Boundary(this);
     this.food = new Food(this);
     this.food.spawnInitialFood();
 
-    // Make camera follow snake
-    this.cameras.main.startFollow(this.snake.getHead() as any, true, 0.1, 0.1);
+    // Make camera follow snake (center at snake position initially)
+    const head = this.snake.getHead();
+    this.cameras.main.centerOn(head.x, head.y);
 
     // Create UI (fixed to camera)
     this.createUI();
@@ -187,6 +199,9 @@ export class GameScene extends Phaser.Scene {
       }
     ).setOrigin(0.5, 1).setAlpha(0.5).setScrollFactor(0);
 
+    // Clean up any existing keyboard listeners
+    this.input.keyboard?.removeAllListeners();
+    
     // Set up keyboard controls
     this.input.keyboard?.on('keydown-ESC', () => {
       this.togglePause();
@@ -226,6 +241,12 @@ export class GameScene extends Phaser.Scene {
       0x000000,
       0.7
     ).setScrollFactor(0).setDepth(10);
+    
+    // Remove existing minimap if any
+    const existingMinimap = this.cameras.getCamera('minimap');
+    if (existingMinimap) {
+      this.cameras.remove(existingMinimap);
+    }
     
     // Create minimap camera
     this.minimap = this.cameras.add(minimapX, minimapY, minimapSize, minimapSize)
@@ -305,9 +326,23 @@ export class GameScene extends Phaser.Scene {
   }
 
   shutdown() {
-    // Clean up
-    this.snake?.destroy();
-    this.food?.destroy();
-    this.boundary?.destroy();
+    // Stop camera following
+    this.cameras.main.stopFollow();
+    
+    // Clean up entities
+    if (this.snake) {
+      this.snake.destroy();
+    }
+    if (this.food) {
+      this.food.destroy();
+    }
+    if (this.boundary) {
+      this.boundary.destroy();
+    }
+    
+    // Remove minimap camera if it exists
+    if (this.minimap) {
+      this.cameras.remove(this.minimap);
+    }
   }
 }
