@@ -5,8 +5,8 @@ import { GameConfig } from './utils/GameConfig';
 export const gameConfig: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
   parent: 'game-container',
-  width: GameConfig.GAME_WIDTH,
-  height: GameConfig.GAME_HEIGHT,
+  width: GameConfig.VIEWPORT_WIDTH,
+  height: GameConfig.VIEWPORT_HEIGHT,
   physics: {
     default: 'arcade',
     arcade: {

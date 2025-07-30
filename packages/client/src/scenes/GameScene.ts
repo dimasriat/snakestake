@@ -1,12 +1,14 @@
 import Phaser from 'phaser';
 import { Snake } from '../entities/Snake';
 import { Food } from '../entities/Food';
-import { GameState, Position } from '../types';
+import { Boundary } from '../entities/Boundary';
+import { GameState } from '../types';
 import { GameConfig } from '../utils/GameConfig';
 
 export class GameScene extends Phaser.Scene {
   private snake!: Snake;
   private food!: Food;
+  private boundary!: Boundary;
   private gameState: GameState = {
     score: 0,
     highScore: 0,
@@ -16,17 +18,25 @@ export class GameScene extends Phaser.Scene {
   };
   private scoreText!: Phaser.GameObjects.Text;
   private lengthText!: Phaser.GameObjects.Text;
-  private speedText!: Phaser.GameObjects.Text;
-  private pointerPosition: Position = { x: 0, y: 0 };
-  private startText?: Phaser.GameObjects.Text;
+  private zoneText!: Phaser.GameObjects.Text;
+  private timerText!: Phaser.GameObjects.Text;
+  private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
+  private minimap!: Phaser.Cameras.Scene2D.Camera;
+  private minimapBg!: Phaser.GameObjects.Rectangle;
 
   constructor() {
     super({ key: 'GameScene' });
   }
 
   create() {
-    // Set up game world
+    // Set up game world bounds
+    this.physics.world.setBounds(0, 0, GameConfig.WORLD_WIDTH, GameConfig.WORLD_HEIGHT);
+    
+    // Set up main camera
+    this.cameras.main.setBounds(0, 0, GameConfig.WORLD_WIDTH, GameConfig.WORLD_HEIGHT);
     this.cameras.main.setBackgroundColor(GameConfig.COLORS.BACKGROUND);
+    
+    // Create grid for the entire world
     this.createGrid();
 
     // Load high score
@@ -34,79 +44,58 @@ export class GameScene extends Phaser.Scene {
     this.gameState.highScore = savedHighScore ? parseInt(savedHighScore) : 0;
 
     // Create entities
-    this.snake = new Snake(this, GameConfig.GAME_WIDTH / 2, GameConfig.GAME_HEIGHT / 2);
+    this.snake = new Snake(this, GameConfig.WORLD_WIDTH / 2, GameConfig.WORLD_HEIGHT / 2);
+    this.boundary = new Boundary(this);
     this.food = new Food(this);
     this.food.spawnInitialFood();
 
-    // Create UI
+    // Make camera follow snake
+    this.cameras.main.startFollow(this.snake.getHead() as any, true, 0.1, 0.1);
+
+    // Create UI (fixed to camera)
     this.createUI();
+    
+    // Create minimap
+    this.createMinimap();
 
-    // Set up input
-    this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
-      this.pointerPosition = { x: pointer.x, y: pointer.y };
-    });
-
-    // Initial pointer position
-    this.pointerPosition = { 
-      x: GameConfig.GAME_WIDTH / 2, 
-      y: GameConfig.GAME_HEIGHT / 2 
-    };
-
-    // Add start instruction
-    this.startText = this.add.text(
-      GameConfig.GAME_WIDTH / 2,
-      GameConfig.GAME_HEIGHT / 2 + 100,
-      'Move your mouse to start!',
-      {
-        fontSize: '32px',
-        fontFamily: GameConfig.UI_FONT_FAMILY,
-        color: '#FFFF00'
-      }
-    ).setOrigin(0.5);
-
-    // Pulsing animation
-    this.tweens.add({
-      targets: this.startText,
-      scale: { from: 0.9, to: 1.1 },
-      duration: 1000,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut'
-    });
+    // Set up keyboard input
+    this.cursors = this.input.keyboard!.createCursorKeys();
   }
 
   update(time: number, delta: number) {
     if (this.gameState.isGameOver || this.gameState.isPaused) return;
 
-    // Hide start text when player moves mouse
-    if (this.startText && this.startText.visible) {
-      const distanceFromStart = Phaser.Math.Distance.Between(
-        this.pointerPosition.x, this.pointerPosition.y,
-        GameConfig.GAME_WIDTH / 2, GameConfig.GAME_HEIGHT / 2
-      );
-      if (distanceFromStart > 50) {
-        this.startText.destroy();
-        this.startText = undefined;
-      }
-    }
+    // Handle keyboard input
+    const left = this.cursors.left?.isDown || false;
+    const right = this.cursors.right?.isDown || false;
+    this.snake.setTurning(left, right);
 
-    // Update snake
-    this.snake.update(this.pointerPosition, delta);
+    // Update entities
+    this.snake.update(delta);
+    this.boundary.update();
+    this.food.update();
+
+    // Update camera to follow snake head
+    const head = this.snake.getHead();
+    this.cameras.main.centerOn(head.x, head.y);
 
     // Check collisions
     this.checkCollisions();
-
-    // Update food
-    this.food.update();
 
     // Update UI
     this.updateUI();
   }
 
   private checkCollisions() {
-    // In single-player mode, no death from collisions
-    // Only check food collision
     const snakeHead = this.snake.getHead();
+    
+    // Check boundary collision
+    if (this.boundary.checkCollision(snakeHead.x, snakeHead.y, GameConfig.SNAKE_SEGMENT_SIZE)) {
+      this.gameOver();
+      return;
+    }
+
+    // Check food collision
     const eatenFood = this.food.checkCollision(
       snakeHead.x, 
       snakeHead.y, 
@@ -136,18 +125,18 @@ export class GameScene extends Phaser.Scene {
     const graphics = this.add.graphics();
     graphics.lineStyle(1, GameConfig.COLORS.GRID, 0.2);
 
-    const gridSize = 40;
+    const gridSize = 100;
     
     // Vertical lines
-    for (let x = 0; x <= GameConfig.GAME_WIDTH; x += gridSize) {
+    for (let x = 0; x <= GameConfig.WORLD_WIDTH; x += gridSize) {
       graphics.moveTo(x, 0);
-      graphics.lineTo(x, GameConfig.GAME_HEIGHT);
+      graphics.lineTo(x, GameConfig.WORLD_HEIGHT);
     }
 
     // Horizontal lines
-    for (let y = 0; y <= GameConfig.GAME_HEIGHT; y += gridSize) {
+    for (let y = 0; y <= GameConfig.WORLD_HEIGHT; y += gridSize) {
       graphics.moveTo(0, y);
-      graphics.lineTo(GameConfig.GAME_WIDTH, y);
+      graphics.lineTo(GameConfig.WORLD_WIDTH, y);
     }
 
     graphics.strokePath();
@@ -160,36 +149,43 @@ export class GameScene extends Phaser.Scene {
       color: GameConfig.UI_TEXT
     };
 
-    // Score
-    this.scoreText = this.add.text(20, 20, `Score: ${this.gameState.score}`, textStyle);
+    // Score (fixed to camera)
+    this.scoreText = this.add.text(20, 20, `Score: ${this.gameState.score}`, textStyle)
+      .setScrollFactor(0);
     
     // Length
-    this.lengthText = this.add.text(20, 50, `Length: ${this.snake.getLength()}`, textStyle);
+    this.lengthText = this.add.text(20, 50, `Length: ${this.snake.getLength()}`, textStyle)
+      .setScrollFactor(0);
     
-    // Speed
-    this.speedText = this.add.text(20, 80, `Speed: ${Math.round(this.gameState.currentSpeed)}`, textStyle);
+    // Zone info
+    this.zoneText = this.add.text(20, 80, `Zone: Phase 1`, textStyle)
+      .setScrollFactor(0);
+    
+    // Timer
+    this.timerText = this.add.text(20, 110, `Next shrink: 30s`, textStyle)
+      .setScrollFactor(0);
 
     // High score (top right)
     if (this.gameState.highScore > 0) {
       this.add.text(
-        GameConfig.GAME_WIDTH - 20, 
+        GameConfig.VIEWPORT_WIDTH - 20, 
         20, 
         `High Score: ${this.gameState.highScore}`, 
         textStyle
-      ).setOrigin(1, 0);
+      ).setOrigin(1, 0).setScrollFactor(0);
     }
 
     // Game controls instructions
     this.add.text(
-      GameConfig.GAME_WIDTH / 2,
-      GameConfig.GAME_HEIGHT - 20,
-      'Press ESC to pause | Press M to return to menu',
+      GameConfig.VIEWPORT_WIDTH / 2,
+      GameConfig.VIEWPORT_HEIGHT - 20,
+      'Arrow Keys to turn | ESC to pause | M for menu',
       {
         fontSize: '16px',
         fontFamily: GameConfig.UI_FONT_FAMILY,
         color: GameConfig.UI_TEXT
       }
-    ).setOrigin(0.5, 1).setAlpha(0.5);
+    ).setOrigin(0.5, 1).setAlpha(0.5).setScrollFactor(0);
 
     // Set up keyboard controls
     this.input.keyboard?.on('keydown-ESC', () => {
@@ -204,31 +200,71 @@ export class GameScene extends Phaser.Scene {
   private updateUI() {
     this.scoreText.setText(`Score: ${this.gameState.score}`);
     this.lengthText.setText(`Length: ${this.snake.getLength()}`);
-    this.speedText.setText(`Speed: ${Math.round(this.gameState.currentSpeed)}`);
+    this.zoneText.setText(`Zone: Phase ${this.boundary.getShrinkCount() + 1}`);
+    
+    const timeUntilShrink = Math.ceil(this.boundary.getTimeUntilNextShrink() / 1000);
+    this.timerText.setText(`Next shrink: ${timeUntilShrink}s`);
+    
+    if (timeUntilShrink <= 5) {
+      this.timerText.setColor('#FFAA00');
+    } else {
+      this.timerText.setColor(GameConfig.UI_TEXT);
+    }
+  }
+  
+  private createMinimap() {
+    const minimapSize = 200;
+    const minimapX = GameConfig.VIEWPORT_WIDTH - minimapSize - 20;
+    const minimapY = GameConfig.VIEWPORT_HEIGHT - minimapSize - 20;
+    
+    // Create minimap background
+    this.minimapBg = this.add.rectangle(
+      minimapX + minimapSize / 2,
+      minimapY + minimapSize / 2,
+      minimapSize,
+      minimapSize,
+      0x000000,
+      0.7
+    ).setScrollFactor(0).setDepth(10);
+    
+    // Create minimap camera
+    this.minimap = this.cameras.add(minimapX, minimapY, minimapSize, minimapSize)
+      .setZoom(minimapSize / GameConfig.WORLD_WIDTH)
+      .setName('minimap')
+      .setBackgroundColor(0x002200);
+    
+    // Minimap border
+    this.add.rectangle(
+      minimapX + minimapSize / 2,
+      minimapY + minimapSize / 2,
+      minimapSize,
+      minimapSize
+    ).setStrokeStyle(2, 0x00FF00).setScrollFactor(0).setDepth(11).setFillStyle();
   }
 
   private togglePause() {
     this.gameState.isPaused = !this.gameState.isPaused;
 
     if (this.gameState.isPaused) {
-      // Show pause overlay
+      // Show pause overlay (fixed to camera)
       const pauseOverlay = this.add.rectangle(
-        0, 0,
-        GameConfig.GAME_WIDTH,
-        GameConfig.GAME_HEIGHT,
+        GameConfig.VIEWPORT_WIDTH / 2,
+        GameConfig.VIEWPORT_HEIGHT / 2,
+        GameConfig.VIEWPORT_WIDTH,
+        GameConfig.VIEWPORT_HEIGHT,
         0x000000, 0.7
-      ).setOrigin(0);
+      ).setScrollFactor(0);
 
       const pauseText = this.add.text(
-        GameConfig.GAME_WIDTH / 2,
-        GameConfig.GAME_HEIGHT / 2,
+        GameConfig.VIEWPORT_WIDTH / 2,
+        GameConfig.VIEWPORT_HEIGHT / 2,
         'PAUSED',
         {
           fontSize: '48px',
           fontFamily: GameConfig.UI_FONT_FAMILY,
           color: GameConfig.UI_TEXT
         }
-      ).setOrigin(0.5);
+      ).setOrigin(0.5).setScrollFactor(0);
 
       pauseOverlay.setName('pauseOverlay');
       pauseText.setName('pauseText');
@@ -272,5 +308,6 @@ export class GameScene extends Phaser.Scene {
     // Clean up
     this.snake?.destroy();
     this.food?.destroy();
+    this.boundary?.destroy();
   }
 }

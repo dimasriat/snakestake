@@ -1,7 +1,9 @@
 export const GameConfig = {
   // Game dimensions
-  GAME_WIDTH: 1200,
-  GAME_HEIGHT: 800,
+  VIEWPORT_WIDTH: 1200,
+  VIEWPORT_HEIGHT: 800,
+  WORLD_WIDTH: 3000,
+  WORLD_HEIGHT: 3000,
   
   // Snake configuration
   SNAKE_INITIAL_SIZE: 5,
@@ -9,7 +11,7 @@ export const GameConfig = {
   SNAKE_INITIAL_SPEED: 200,
   SNAKE_MAX_SPEED: 400,
   SNAKE_SPEED_INCREMENT: 10,
-  SNAKE_TURN_SPEED: 0.1,
+  SNAKE_TURN_RATE: 3, // Degrees per frame when turning
   SNAKE_MIN_DISTANCE: 20, // Minimum distance between segments
   
   // Food configuration
@@ -21,8 +23,16 @@ export const GameConfig = {
   SPECIAL_FOOD_SIZE: 15,
   
   // Game rules
-  BOUNDARY_COLLISION: false, // false = wrap around, true = death
+  BOUNDARY_COLLISION: true, // true = death when touching boundary
   SELF_COLLISION: false,
+  
+  // Boundary configuration
+  BOUNDARY_INITIAL_RADIUS: 1400,
+  BOUNDARY_MIN_RADIUS: 200,
+  BOUNDARY_SHRINK_INTERVAL: 30000, // 30 seconds
+  BOUNDARY_SHRINK_AMOUNT: 100,
+  BOUNDARY_WARNING_TIME: 5000, // 5 seconds warning before shrink
+  BOUNDARY_THICKNESS: 10,
   
   // Colors
   COLORS: {
@@ -32,6 +42,9 @@ export const GameConfig = {
     SPECIAL_FOOD: 0xFF0080, // Hot pink
     BACKGROUND: 0x0a0a0a,   // Very dark
     GRID: 0x1a1a1a,
+    BOUNDARY: 0xFF0000,     // Red boundary
+    BOUNDARY_WARNING: 0xFFAA00, // Orange when about to shrink
+    DANGER_ZONE: 0x330000,  // Dark red for danger area
   },
   
   // UI

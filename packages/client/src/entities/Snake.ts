@@ -5,19 +5,19 @@ import { GameConfig } from '../utils/GameConfig';
 export class Snake {
   private scene: Phaser.Scene;
   private segments: SnakeSegment[] = [];
-  private targetPosition: Position;
   private currentAngle: number = 0;
   private speed: number;
   private isAlive: boolean = true;
   private path: Position[] = [];
   private pathIndex: number = 0;
   private aliveTime: number = 0;
-  private hasStartedMoving: boolean = false;
+  private turningLeft: boolean = false;
+  private turningRight: boolean = false;
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     this.scene = scene;
     this.speed = GameConfig.SNAKE_INITIAL_SPEED;
-    this.targetPosition = { x, y };
+    this.currentAngle = 0; // Start facing right
 
     // Create initial snake segments
     for (let i = 0; i < GameConfig.SNAKE_INITIAL_SIZE; i++) {
@@ -43,39 +43,25 @@ export class Snake {
     }
   }
 
-  update(pointer: Position, delta: number) {
+  update(delta: number) {
     if (!this.isAlive) return;
 
     // Update alive time
     this.aliveTime += delta;
 
-    // Update target position to follow pointer
-    this.targetPosition = pointer;
-
-    // Check if mouse has moved significantly from the center
     const head = this.segments[0];
-    if (!this.hasStartedMoving) {
-      const distanceFromStart = Phaser.Math.Distance.Between(
-        pointer.x, pointer.y, 
-        GameConfig.GAME_WIDTH / 2, GameConfig.GAME_HEIGHT / 2
-      );
-      if (distanceFromStart > 50) {
-        this.hasStartedMoving = true;
-      } else {
-        return; // Don't move until player moves mouse
-      }
+
+    // Update angle based on keyboard input
+    if (this.turningLeft) {
+      this.currentAngle -= Phaser.Math.DegToRad(GameConfig.SNAKE_TURN_RATE);
+    }
+    if (this.turningRight) {
+      this.currentAngle += Phaser.Math.DegToRad(GameConfig.SNAKE_TURN_RATE);
     }
 
-    // Calculate angle to target
-    const dx = this.targetPosition.x - head.x;
-    const dy = this.targetPosition.y - head.y;
-    const targetAngle = Math.atan2(dy, dx);
-
-    // Smooth angle transition
-    let angleDiff = targetAngle - this.currentAngle;
-    while (angleDiff > Math.PI) angleDiff -= 2 * Math.PI;
-    while (angleDiff < -Math.PI) angleDiff += 2 * Math.PI;
-    this.currentAngle += angleDiff * GameConfig.SNAKE_TURN_SPEED;
+    // Normalize angle to 0-2π
+    while (this.currentAngle < 0) this.currentAngle += Math.PI * 2;
+    while (this.currentAngle > Math.PI * 2) this.currentAngle -= Math.PI * 2;
 
     // Move head
     const moveDistance = this.speed * (delta / 1000); // Convert delta from ms to seconds
@@ -93,22 +79,7 @@ export class Snake {
     head.y = newHeadY;
     head.sprite.setPosition(newHeadX, newHeadY);
 
-    // Handle boundary wrapping if enabled
-    if (!GameConfig.BOUNDARY_COLLISION) {
-      if (head.x < 0) {
-        head.x = GameConfig.GAME_WIDTH - 1;
-      } else if (head.x >= GameConfig.GAME_WIDTH) {
-        head.x = 0;
-      }
-      
-      if (head.y < 0) {
-        head.y = GameConfig.GAME_HEIGHT - 1;
-      } else if (head.y >= GameConfig.GAME_HEIGHT) {
-        head.y = 0;
-      }
-      
-      head.sprite.setPosition(head.x, head.y);
-    }
+    // No boundary wrapping in battle royale mode
 
     // Update body segments to follow the path
     let currentDistance = 0;
@@ -185,9 +156,9 @@ export class Snake {
     const head = this.segments[0];
     return (
       head.x < 0 || 
-      head.x > GameConfig.GAME_WIDTH || 
+      head.x > GameConfig.WORLD_WIDTH || 
       head.y < 0 || 
-      head.y > GameConfig.GAME_HEIGHT
+      head.y > GameConfig.WORLD_HEIGHT
     );
   }
 
@@ -222,6 +193,11 @@ export class Snake {
 
   getSpeed(): number {
     return this.speed;
+  }
+
+  setTurning(left: boolean, right: boolean) {
+    this.turningLeft = left;
+    this.turningRight = right;
   }
 
   destroy() {

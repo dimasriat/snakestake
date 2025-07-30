@@ -26,8 +26,8 @@ export class Food {
     const color = isSpecial ? GameConfig.COLORS.SPECIAL_FOOD : GameConfig.COLORS.FOOD;
     const value = isSpecial ? GameConfig.SPECIAL_FOOD_VALUE : GameConfig.FOOD_VALUE;
 
-    const x = Phaser.Math.Between(size, GameConfig.GAME_WIDTH - size);
-    const y = Phaser.Math.Between(size, GameConfig.GAME_HEIGHT - size);
+    const x = Phaser.Math.Between(size, GameConfig.WORLD_WIDTH - size);
+    const y = Phaser.Math.Between(size, GameConfig.WORLD_HEIGHT - size);
 
     const sprite = this.scene.add.circle(x, y, size, color);
     

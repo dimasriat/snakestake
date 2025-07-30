@@ -21,8 +21,8 @@ export class MenuScene extends Phaser.Scene {
 
     // Title
     const title = this.add.text(
-      GameConfig.GAME_WIDTH / 2,
-      GameConfig.GAME_HEIGHT / 3,
+      GameConfig.VIEWPORT_WIDTH / 2,
+      GameConfig.VIEWPORT_HEIGHT / 3,
       'SNAKE STAKE',
       {
         fontSize: '64px',
@@ -44,16 +44,16 @@ export class MenuScene extends Phaser.Scene {
 
     // Play button
     const playButton = this.add.rectangle(
-      GameConfig.GAME_WIDTH / 2,
-      GameConfig.GAME_HEIGHT / 2,
+      GameConfig.VIEWPORT_WIDTH / 2,
+      GameConfig.VIEWPORT_HEIGHT / 2,
       200,
       60,
       GameConfig.COLORS.SNAKE_HEAD
     ).setInteractive({ useHandCursor: true });
 
     const playText = this.add.text(
-      GameConfig.GAME_WIDTH / 2,
-      GameConfig.GAME_HEIGHT / 2,
+      GameConfig.VIEWPORT_WIDTH / 2,
+      GameConfig.VIEWPORT_HEIGHT / 2,
       'PLAY',
       {
         fontSize: '32px',
@@ -80,8 +80,8 @@ export class MenuScene extends Phaser.Scene {
     // High score display
     if (this.highScore > 0) {
       this.add.text(
-        GameConfig.GAME_WIDTH / 2,
-        GameConfig.GAME_HEIGHT * 0.7,
+        GameConfig.VIEWPORT_WIDTH / 2,
+        GameConfig.VIEWPORT_HEIGHT * 0.7,
         `High Score: ${this.highScore}`,
         {
           fontSize: '24px',
@@ -93,9 +93,9 @@ export class MenuScene extends Phaser.Scene {
 
     // Instructions
     this.add.text(
-      GameConfig.GAME_WIDTH / 2,
-      GameConfig.GAME_HEIGHT * 0.85,
-      'Move mouse to control the snake',
+      GameConfig.VIEWPORT_WIDTH / 2,
+      GameConfig.VIEWPORT_HEIGHT * 0.85,
+      'Use Arrow Keys to turn left and right',
       {
         fontSize: '18px',
         fontFamily: GameConfig.UI_FONT_FAMILY,
@@ -104,9 +104,9 @@ export class MenuScene extends Phaser.Scene {
     ).setOrigin(0.5).setAlpha(0.7);
 
     this.add.text(
-      GameConfig.GAME_WIDTH / 2,
-      GameConfig.GAME_HEIGHT * 0.9,
-      'Eat food to grow. Endless gameplay - no death!',
+      GameConfig.VIEWPORT_WIDTH / 2,
+      GameConfig.VIEWPORT_HEIGHT * 0.9,
+      'Survive the shrinking zone! Eat food to grow.',
       {
         fontSize: '18px',
         fontFamily: GameConfig.UI_FONT_FAMILY,
@@ -125,28 +125,28 @@ export class MenuScene extends Phaser.Scene {
     const gridSize = 50;
     
     // Vertical lines
-    for (let x = 0; x <= GameConfig.GAME_WIDTH; x += gridSize) {
+    for (let x = 0; x <= GameConfig.VIEWPORT_WIDTH; x += gridSize) {
       graphics.moveTo(x, 0);
-      graphics.lineTo(x, GameConfig.GAME_HEIGHT);
+      graphics.lineTo(x, GameConfig.VIEWPORT_HEIGHT);
     }
 
     // Horizontal lines
-    for (let y = 0; y <= GameConfig.GAME_HEIGHT; y += gridSize) {
+    for (let y = 0; y <= GameConfig.VIEWPORT_HEIGHT; y += gridSize) {
       graphics.moveTo(0, y);
-      graphics.lineTo(GameConfig.GAME_WIDTH, y);
+      graphics.lineTo(GameConfig.VIEWPORT_WIDTH, y);
     }
 
     graphics.strokePath();
   }
 
   private createDecorativeSnake() {
-    const snakeY = GameConfig.GAME_HEIGHT * 0.6;
+    const snakeY = GameConfig.VIEWPORT_HEIGHT * 0.6;
     const segmentCount = 8;
     const segmentSize = 20;
     const amplitude = 30;
 
     for (let i = 0; i < segmentCount; i++) {
-      const x = (GameConfig.GAME_WIDTH * 0.3) + (i * segmentSize * 2);
+      const x = (GameConfig.VIEWPORT_WIDTH * 0.3) + (i * segmentSize * 2);
       const y = snakeY + Math.sin(i * 0.5) * amplitude;
       const color = i === 0 ? GameConfig.COLORS.SNAKE_HEAD : GameConfig.COLORS.SNAKE_BODY;
       

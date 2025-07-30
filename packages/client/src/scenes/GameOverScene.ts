@@ -23,8 +23,8 @@ export class GameOverScene extends Phaser.Scene {
 
     // Game Over text
     const gameOverText = this.add.text(
-      GameConfig.GAME_WIDTH / 2,
-      GameConfig.GAME_HEIGHT / 4,
+      GameConfig.VIEWPORT_WIDTH / 2,
+      GameConfig.VIEWPORT_HEIGHT / 4,
       'GAME OVER',
       {
         fontSize: '64px',
@@ -44,10 +44,10 @@ export class GameOverScene extends Phaser.Scene {
     });
 
     // Score display
-    const scoreY = GameConfig.GAME_HEIGHT / 2.5;
+    const scoreY = GameConfig.VIEWPORT_HEIGHT / 2.5;
     
     this.add.text(
-      GameConfig.GAME_WIDTH / 2,
+      GameConfig.VIEWPORT_WIDTH / 2,
       scoreY,
       `Final Score: ${this.score}`,
       {
@@ -58,7 +58,7 @@ export class GameOverScene extends Phaser.Scene {
     ).setOrigin(0.5);
 
     this.add.text(
-      GameConfig.GAME_WIDTH / 2,
+      GameConfig.VIEWPORT_WIDTH / 2,
       scoreY + 50,
       `Snake Length: ${this.length}`,
       {
@@ -71,7 +71,7 @@ export class GameOverScene extends Phaser.Scene {
     // New high score celebration
     if (this.score === this.highScore && this.score > 0) {
       const newHighScoreText = this.add.text(
-        GameConfig.GAME_WIDTH / 2,
+        GameConfig.VIEWPORT_WIDTH / 2,
         scoreY + 100,
         'NEW HIGH SCORE!',
         {
@@ -93,7 +93,7 @@ export class GameOverScene extends Phaser.Scene {
       });
     } else if (this.highScore > 0) {
       this.add.text(
-        GameConfig.GAME_WIDTH / 2,
+        GameConfig.VIEWPORT_WIDTH / 2,
         scoreY + 100,
         `High Score: ${this.highScore}`,
         {
@@ -105,11 +105,11 @@ export class GameOverScene extends Phaser.Scene {
     }
 
     // Buttons
-    const buttonY = GameConfig.GAME_HEIGHT * 0.7;
+    const buttonY = GameConfig.VIEWPORT_HEIGHT * 0.7;
 
     // Play Again button
     const playAgainButton = this.add.rectangle(
-      GameConfig.GAME_WIDTH / 2 - 120,
+      GameConfig.VIEWPORT_WIDTH / 2 - 120,
       buttonY,
       200,
       60,
@@ -117,7 +117,7 @@ export class GameOverScene extends Phaser.Scene {
     ).setInteractive({ useHandCursor: true });
 
     const playAgainText = this.add.text(
-      GameConfig.GAME_WIDTH / 2 - 120,
+      GameConfig.VIEWPORT_WIDTH / 2 - 120,
       buttonY,
       'PLAY AGAIN',
       {
@@ -129,7 +129,7 @@ export class GameOverScene extends Phaser.Scene {
 
     // Menu button
     const menuButton = this.add.rectangle(
-      GameConfig.GAME_WIDTH / 2 + 120,
+      GameConfig.VIEWPORT_WIDTH / 2 + 120,
       buttonY,
       200,
       60,
@@ -137,7 +137,7 @@ export class GameOverScene extends Phaser.Scene {
     ).setInteractive({ useHandCursor: true });
 
     const menuText = this.add.text(
-      GameConfig.GAME_WIDTH / 2 + 120,
+      GameConfig.VIEWPORT_WIDTH / 2 + 120,
       buttonY,
       'MAIN MENU',
       {
@@ -185,29 +185,29 @@ export class GameOverScene extends Phaser.Scene {
     const gridSize = 50;
     
     // Vertical lines
-    for (let x = 0; x <= GameConfig.GAME_WIDTH; x += gridSize) {
+    for (let x = 0; x <= GameConfig.VIEWPORT_WIDTH; x += gridSize) {
       graphics.moveTo(x, 0);
-      graphics.lineTo(x, GameConfig.GAME_HEIGHT);
+      graphics.lineTo(x, GameConfig.VIEWPORT_HEIGHT);
     }
 
     // Horizontal lines
-    for (let y = 0; y <= GameConfig.GAME_HEIGHT; y += gridSize) {
+    for (let y = 0; y <= GameConfig.VIEWPORT_HEIGHT; y += gridSize) {
       graphics.moveTo(0, y);
-      graphics.lineTo(GameConfig.GAME_WIDTH, y);
+      graphics.lineTo(GameConfig.VIEWPORT_WIDTH, y);
     }
 
     graphics.strokePath();
   }
 
   private createStats() {
-    const statsY = GameConfig.GAME_HEIGHT * 0.85;
+    const statsY = GameConfig.VIEWPORT_HEIGHT * 0.85;
     const foodEaten = Math.floor(this.score / GameConfig.POINTS_PER_FOOD);
     const specialFoodEaten = Math.floor((this.score % GameConfig.POINTS_PER_SPECIAL) / GameConfig.POINTS_PER_FOOD);
 
     const statsText = `Food Eaten: ${foodEaten} | Special Food: ${specialFoodEaten}`;
     
     this.add.text(
-      GameConfig.GAME_WIDTH / 2,
+      GameConfig.VIEWPORT_WIDTH / 2,
       statsY,
       statsText,
       {
