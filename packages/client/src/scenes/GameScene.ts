@@ -21,8 +21,6 @@ export class GameScene extends Phaser.Scene {
   private zoneText!: Phaser.GameObjects.Text;
   private timerText!: Phaser.GameObjects.Text;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
-  private minimap!: Phaser.Cameras.Scene2D.Camera;
-  private minimapBg!: Phaser.GameObjects.Rectangle;
 
   constructor() {
     super({ key: 'GameScene' });
@@ -66,9 +64,6 @@ export class GameScene extends Phaser.Scene {
 
     // Create UI (fixed to camera)
     this.createUI();
-    
-    // Create minimap
-    this.createMinimap();
 
     // Set up keyboard input
     this.cursors = this.input.keyboard!.createCursorKeys();
@@ -227,41 +222,6 @@ export class GameScene extends Phaser.Scene {
     }
   }
   
-  private createMinimap() {
-    const minimapSize = 200;
-    const minimapX = GameConfig.VIEWPORT_WIDTH - minimapSize - 20;
-    const minimapY = GameConfig.VIEWPORT_HEIGHT - minimapSize - 20;
-    
-    // Create minimap background
-    this.minimapBg = this.add.rectangle(
-      minimapX + minimapSize / 2,
-      minimapY + minimapSize / 2,
-      minimapSize,
-      minimapSize,
-      0x000000,
-      0.7
-    ).setScrollFactor(0).setDepth(10);
-    
-    // Remove existing minimap if any
-    const existingMinimap = this.cameras.getCamera('minimap');
-    if (existingMinimap) {
-      this.cameras.remove(existingMinimap);
-    }
-    
-    // Create minimap camera
-    this.minimap = this.cameras.add(minimapX, minimapY, minimapSize, minimapSize)
-      .setZoom(minimapSize / GameConfig.WORLD_WIDTH)
-      .setName('minimap')
-      .setBackgroundColor(0x002200);
-    
-    // Minimap border
-    this.add.rectangle(
-      minimapX + minimapSize / 2,
-      minimapY + minimapSize / 2,
-      minimapSize,
-      minimapSize
-    ).setStrokeStyle(2, 0x00FF00).setScrollFactor(0).setDepth(11).setFillStyle();
-  }
 
   private togglePause() {
     this.gameState.isPaused = !this.gameState.isPaused;
@@ -340,9 +300,5 @@ export class GameScene extends Phaser.Scene {
       this.boundary.destroy();
     }
     
-    // Remove minimap camera if it exists
-    if (this.minimap) {
-      this.cameras.remove(this.minimap);
-    }
   }
 }
