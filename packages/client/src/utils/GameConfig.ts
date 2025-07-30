@@ -50,7 +50,7 @@ export const GameConfig = {
   // UI
   UI_TEXT: '#FFFFFF',
   UI_FONT_SIZE: '24px',
-  UI_FONT_FAMILY: 'Arial, sans-serif',
+  UI_FONT_FAMILY: 'm6x11, monospace',
   
   // Gameplay
   POINTS_PER_FOOD: 10,

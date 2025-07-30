@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
 import { gameConfig } from './config';
+import { PreloadScene } from './scenes/PreloadScene';
 import { MenuScene } from './scenes/MenuScene';
 import { GameScene } from './scenes/GameScene';
 import { GameOverScene } from './scenes/GameOverScene';
 
-// Add scenes to the game configuration
-gameConfig.scene = [MenuScene, GameScene, GameOverScene];
+// Add scenes to the game configuration (PreloadScene first to load fonts)
+gameConfig.scene = [PreloadScene, MenuScene, GameScene, GameOverScene];
 
 // Create the game
 const game = new Phaser.Game(gameConfig);
