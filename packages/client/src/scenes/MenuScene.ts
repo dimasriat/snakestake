@@ -106,7 +106,7 @@ export class MenuScene extends Phaser.Scene {
     this.add.text(
       GameConfig.GAME_WIDTH / 2,
       GameConfig.GAME_HEIGHT * 0.9,
-      'Eat food to grow. Avoid hitting yourself!',
+      'Eat food to grow. Endless gameplay - no death!',
       {
         fontSize: '18px',
         fontFamily: GameConfig.UI_FONT_FAMILY,

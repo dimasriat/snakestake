@@ -104,19 +104,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   private checkCollisions() {
-    // Check self collision
-    if (this.snake.checkSelfCollision()) {
-      this.gameOver();
-      return;
-    }
-
-    // Check boundary collision
-    if (this.snake.checkBoundaryCollision()) {
-      this.gameOver();
-      return;
-    }
-
-    // Check food collision
+    // In single-player mode, no death from collisions
+    // Only check food collision
     const snakeHead = this.snake.getHead();
     const eatenFood = this.food.checkCollision(
       snakeHead.x, 
@@ -190,11 +179,11 @@ export class GameScene extends Phaser.Scene {
       ).setOrigin(1, 0);
     }
 
-    // Pause instructions
+    // Game controls instructions
     this.add.text(
       GameConfig.GAME_WIDTH / 2,
       GameConfig.GAME_HEIGHT - 20,
-      'Press ESC to pause',
+      'Press ESC to pause | Press M to return to menu',
       {
         fontSize: '16px',
         fontFamily: GameConfig.UI_FONT_FAMILY,
@@ -202,9 +191,13 @@ export class GameScene extends Phaser.Scene {
       }
     ).setOrigin(0.5, 1).setAlpha(0.5);
 
-    // Set up pause key
+    // Set up keyboard controls
     this.input.keyboard?.on('keydown-ESC', () => {
       this.togglePause();
+    });
+
+    this.input.keyboard?.on('keydown-M', () => {
+      this.scene.start('MenuScene');
     });
   }
 

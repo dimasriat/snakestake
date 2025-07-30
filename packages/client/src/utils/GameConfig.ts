@@ -22,7 +22,7 @@ export const GameConfig = {
   
   // Game rules
   BOUNDARY_COLLISION: false, // false = wrap around, true = death
-  SELF_COLLISION: true,
+  SELF_COLLISION: false,
   
   // Colors
   COLORS: {
