@@ -1,5 +1,5 @@
 {
-  "name": "@snakestake/client",
+  "name": "@snakestake/client-v1",
   "version": "1.0.0",
   "description": "Phaser.js game client",
   "type": "module",

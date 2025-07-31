@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { PreloadScene } from './scenes/PreloadScene';
 import { MenuScene } from './scenes/MenuScene';
 import { RoomSelectionScene } from './scenes/RoomSelectionScene';
+import { MultiplayerGameScene } from './scenes/MultiplayerGameScene';
 import { GameConfig } from './utils/GameConfig';
 
 export interface PhaserGameConfig {
@@ -27,7 +28,7 @@ export class PhaserGameManager {
           debug: false,
         },
       },
-      scene: [PreloadScene, MenuScene, RoomSelectionScene],
+      scene: [PreloadScene, MenuScene, RoomSelectionScene, MultiplayerGameScene],
       scale: {
         mode: Phaser.Scale.FIT,
         autoCenter: Phaser.Scale.CENTER_BOTH,
