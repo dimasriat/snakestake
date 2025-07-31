@@ -1,7 +1,7 @@
 export const GAME_CONSTANTS = {
-  // World settings
-  WORLD_WIDTH: 5000,
-  WORLD_HEIGHT: 5000,
+  // World settings (reduced for development)
+  WORLD_WIDTH: 2000,
+  WORLD_HEIGHT: 2000,
   VIEWPORT_WIDTH: 1200,
   VIEWPORT_HEIGHT: 800,
   
@@ -55,11 +55,11 @@ export const GAME_CONSTANTS = {
   RESPAWN_TIME: 3000, // ms
   HIGH_SCORE_KEY: 'snakestake_highscore',
   
-  // Boundary configuration
-  BOUNDARY_INITIAL_RADIUS: 2400, // Adjusted for 5000x5000 world
-  BOUNDARY_MIN_RADIUS: 300,
+  // Boundary configuration (adjusted for 2000x2000 world)
+  BOUNDARY_INITIAL_RADIUS: 800, // Adjusted for 2000x2000 world
+  BOUNDARY_MIN_RADIUS: 150,
   BOUNDARY_SHRINK_INTERVAL: 30000, // 30 seconds
-  BOUNDARY_SHRINK_AMOUNT: 150,
+  BOUNDARY_SHRINK_AMOUNT: 60, // Proportional to smaller world
   BOUNDARY_WARNING_TIME: 5000, // 5 seconds warning before shrink
   BOUNDARY_THICKNESS: 10,
   BOUNDARY_COLLISION: true, // true = death when touching boundary

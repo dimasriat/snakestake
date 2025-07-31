@@ -1,9 +1,9 @@
 export const GameConfig = {
-  // Game dimensions
+  // Game dimensions (updated to match shared constants)
   VIEWPORT_WIDTH: 1200,
   VIEWPORT_HEIGHT: 800,
-  WORLD_WIDTH: 3000,
-  WORLD_HEIGHT: 3000,
+  WORLD_WIDTH: 2000,
+  WORLD_HEIGHT: 2000,
   
   // Snake configuration
   SNAKE_INITIAL_SIZE: 5,
@@ -26,11 +26,11 @@ export const GameConfig = {
   BOUNDARY_COLLISION: true, // true = death when touching boundary
   SELF_COLLISION: false,
   
-  // Boundary configuration
-  BOUNDARY_INITIAL_RADIUS: 1400,
-  BOUNDARY_MIN_RADIUS: 200,
+  // Boundary configuration (updated to match shared constants)
+  BOUNDARY_INITIAL_RADIUS: 800,
+  BOUNDARY_MIN_RADIUS: 150,
   BOUNDARY_SHRINK_INTERVAL: 30000, // 30 seconds
-  BOUNDARY_SHRINK_AMOUNT: 100,
+  BOUNDARY_SHRINK_AMOUNT: 60,
   BOUNDARY_WARNING_TIME: 5000, // 5 seconds warning before shrink
   BOUNDARY_THICKNESS: 10,
   

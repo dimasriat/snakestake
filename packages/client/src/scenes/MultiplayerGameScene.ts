@@ -11,6 +11,7 @@ interface RemotePlayer {
   headSprite: Phaser.GameObjects.Arc;
   bodySprites: Phaser.GameObjects.Arc[];
   nameText: Phaser.GameObjects.Text;
+  currentAngle?: number; // Store current angle for debug display
 }
 
 interface RemoteFood {
@@ -31,6 +32,9 @@ export class MultiplayerGameScene extends Phaser.Scene {
   private debugText!: Phaser.GameObjects.Text;
   private debugLog: string[] = [];
   private showDebug: boolean = false;
+  
+  // Connection lines for debug mode
+  private connectionLines!: Phaser.GameObjects.Graphics;
   
   // UI elements
   private scoreText!: Phaser.GameObjects.Text;
@@ -76,6 +80,11 @@ export class MultiplayerGameScene extends Phaser.Scene {
     
     // Create UI
     this.createUI();
+    
+    // Create connection lines graphics for debug mode
+    this.connectionLines = this.add.graphics();
+    this.connectionLines.setDepth(20); // Above everything
+    this.connectionLines.setVisible(false); // Hidden by default
     
     // Create a test circle to verify rendering works
     const testCircle = this.add.circle(
@@ -223,6 +232,18 @@ export class MultiplayerGameScene extends Phaser.Scene {
   }
   
   private updatePlayers(playersData: any[]) {
+    // Log opponent angle data reception
+    const opponents = playersData.filter(p => p.id !== this.myPlayerId);
+    if (opponents.length > 0) {
+      console.log(`📊 Received data for ${opponents.length} opponents:`);
+      opponents.forEach(opponent => {
+        const angleInfo = opponent.angle !== undefined 
+          ? `${opponent.angle.toFixed(2)} rad (${(opponent.angle * 180 / Math.PI).toFixed(1)}°)`
+          : 'NO ANGLE DATA';
+        console.log(`  - ${opponent.id.substring(0, 8)}: angle=${angleInfo}, alive=${opponent.isAlive}`);
+      });
+    }
+    
     // Remove disconnected players
     this.players.forEach((player, id) => {
       if (!playersData.find(p => p.id === id)) {
@@ -243,6 +264,9 @@ export class MultiplayerGameScene extends Phaser.Scene {
       // Update player visuals
       this.updateRemotePlayer(player, playerData);
     });
+    
+    // Draw connection lines between all snake heads (debug mode only)
+    this.drawConnectionLines();
   }
   
   private createRemotePlayer(playerData: any): RemotePlayer {
@@ -284,6 +308,7 @@ export class MultiplayerGameScene extends Phaser.Scene {
       }
     ).setOrigin(0.5).setDepth(11);
     
+    
     // Debug sprite creation
     console.log(`Head sprite created:`, headSprite);
     console.log(`- Position: (${headSprite.x}, ${headSprite.y})`);
@@ -300,6 +325,45 @@ export class MultiplayerGameScene extends Phaser.Scene {
     };
   }
   
+  private drawConnectionLines() {
+    this.connectionLines.clear();
+    
+    if (!this.showDebug) {
+      return; // Don't draw lines if debug mode is off
+    }
+    
+    this.connectionLines.lineStyle(2, 0xff00ff, 0.7); // Thin magenta lines
+    
+    // Get all players including local player
+    const allPlayers: Array<{id: string, x: number, y: number}> = [];
+    
+    // Add remote players
+    this.players.forEach((player, playerId) => {
+      if (player.headSprite.visible) {
+        allPlayers.push({
+          id: playerId,
+          x: player.headSprite.x,
+          y: player.headSprite.y
+        });
+      }
+    });
+    
+    // Draw lines connecting all snake heads to each other
+    for (let i = 0; i < allPlayers.length; i++) {
+      for (let j = i + 1; j < allPlayers.length; j++) {
+        const player1 = allPlayers[i];
+        const player2 = allPlayers[j];
+        
+        // Draw line between the two snake heads
+        this.connectionLines.moveTo(player1.x, player1.y);
+        this.connectionLines.lineTo(player2.x, player2.y);
+      }
+    }
+    
+    this.connectionLines.strokePath();
+    console.log(`Drew connection lines between ${allPlayers.length} players`);
+  }
+
   private updateRemotePlayer(player: RemotePlayer, playerData: any) {
     if (!playerData.isAlive) {
       player.headSprite.setVisible(false);
@@ -315,6 +379,13 @@ export class MultiplayerGameScene extends Phaser.Scene {
     // Update name position
     player.nameText.setPosition(playerData.head.x, playerData.head.y - 30);
     player.nameText.setVisible(true);
+    
+    // Store angle for debug display
+    if (playerData.angle !== undefined) {
+      player.currentAngle = playerData.angle;
+    } else {
+      player.currentAngle = undefined;
+    }
     
     // Update body segments
     while (player.bodySprites.length > playerData.segments.length - 1) {
@@ -634,9 +705,18 @@ export class MultiplayerGameScene extends Phaser.Scene {
     this.showDebug = !this.showDebug;
     this.debugContainer.setVisible(this.showDebug);
     
+    // Toggle connection lines visibility
+    this.connectionLines.setVisible(this.showDebug);
+    
     if (this.showDebug) {
-      this.addDebugLog('Debug overlay enabled');
+      this.addDebugLog('Debug overlay enabled - Connection lines shown');
       this.updateDebugOverlay();
+      // Redraw connection lines
+      this.drawConnectionLines();
+    } else {
+      this.addDebugLog('Debug overlay disabled - Connection lines hidden');
+      // Clear connection lines
+      this.connectionLines.clear();
     }
   }
   
@@ -677,6 +757,16 @@ export class MultiplayerGameScene extends Phaser.Scene {
     
     // Add world info
     debugDisplay += `World: ${GAME_CONSTANTS.WORLD_WIDTH}x${GAME_CONSTANTS.WORLD_HEIGHT}\n`;
+    debugDisplay += `--------------------\n`;
+    
+    // Add player angles info
+    debugDisplay += `Player Angles:\n`;
+    this.players.forEach((player, playerId) => {
+      const angleDisplay = player.currentAngle !== undefined 
+        ? `${player.currentAngle.toFixed(2)} rad (${(player.currentAngle * 180 / Math.PI).toFixed(1)}°)`
+        : 'N/A';
+      debugDisplay += `${playerId.substring(0, 8)}: ${angleDisplay}\n`;
+    });
     debugDisplay += `--------------------\n`;
     
     // Add debug log messages
