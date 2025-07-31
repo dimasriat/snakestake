@@ -1,5 +1,8 @@
 import Phaser from 'phaser';
-import { HelloWorldScene } from './scenes/HelloWorldScene';
+import { PreloadScene } from './scenes/PreloadScene';
+import { MenuScene } from './scenes/MenuScene';
+import { RoomSelectionScene } from './scenes/RoomSelectionScene';
+import { GameConfig } from './utils/GameConfig';
 
 export interface PhaserGameConfig {
   parent: string | HTMLElement;
@@ -13,10 +16,10 @@ export class PhaserGameManager {
   public init(config: PhaserGameConfig): Phaser.Game {
     const gameConfig: Phaser.Types.Core.GameConfig = {
       type: Phaser.AUTO,
-      width: config.width || 800,
-      height: config.height || 600,
+      width: config.width || GameConfig.VIEWPORT_WIDTH,
+      height: config.height || GameConfig.VIEWPORT_HEIGHT,
       parent: config.parent,
-      backgroundColor: '#2c3e50',
+      backgroundColor: GameConfig.COLORS.BACKGROUND,
       physics: {
         default: 'arcade',
         arcade: {
@@ -24,10 +27,12 @@ export class PhaserGameManager {
           debug: false,
         },
       },
-      scene: [HelloWorldScene],
+      scene: [PreloadScene, MenuScene, RoomSelectionScene],
       scale: {
         mode: Phaser.Scale.FIT,
         autoCenter: Phaser.Scale.CENTER_BOTH,
+        width: config.width || GameConfig.VIEWPORT_WIDTH,
+        height: config.height || GameConfig.VIEWPORT_HEIGHT,
       },
     };
 

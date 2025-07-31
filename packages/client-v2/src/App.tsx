@@ -6,16 +6,16 @@ function App() {
   return (
     <div className="app">
       <header className="app-header">
-        <h1>Snake Stake - React + Phaser Integration</h1>
-        <p>Hello World demo with Phaser embedded in React</p>
+        <h1>Snake Stake</h1>
+        <p>Multiplayer Battle Royale Snake Game</p>
       </header>
       
       <main className="app-main">
-        <GameCanvas width={800} height={600} />
+        <GameCanvas />
       </main>
       
       <footer className="app-footer">
-        <p>✅ React + Phaser integration working! Ready for wallet connection.</p>
+        <p>🎮 Ready to connect your wallet and compete!</p>
       </footer>
     </div>
   )

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { PhaserGameManager } from '../game/PhaserGame';
+import { GameConfig } from '../game/utils/GameConfig';
 
 interface GameCanvasProps {
   width?: number;
@@ -8,8 +9,8 @@ interface GameCanvasProps {
 }
 
 export const GameCanvas: React.FC<GameCanvasProps> = ({
-  width = 800,
-  height = 600,
+  width = 1400,
+  height = 800,
   className = '',
 }) => {
   const gameRef = useRef<HTMLDivElement>(null);
@@ -43,10 +44,11 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       <div
         ref={gameRef}
         style={{
-          width: `${width}px`,
-          height: `${height}px`,
-          border: '2px solid #34495e',
-          borderRadius: '8px',
+          width: '100vw',
+          height: '80vh',
+          maxWidth: 'none',
+          border: 'none',
+          outline: 'none',
           overflow: 'hidden',
         }}
       />
