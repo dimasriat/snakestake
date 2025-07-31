@@ -42,39 +42,67 @@ export class MenuScene extends Phaser.Scene {
       ease: 'Sine.easeInOut'
     });
 
-    // Play button
-    const playButton = this.add.rectangle(
+    // Single Player button
+    const singlePlayerButton = this.add.rectangle(
       GameConfig.VIEWPORT_WIDTH / 2,
-      GameConfig.VIEWPORT_HEIGHT / 2,
-      200,
-      60,
+      GameConfig.VIEWPORT_HEIGHT / 2 - 50,
+      250,
+      50,
       GameConfig.COLORS.SNAKE_HEAD
     ).setInteractive({ useHandCursor: true });
 
-    const playText = this.add.text(
+    const singlePlayerText = this.add.text(
       GameConfig.VIEWPORT_WIDTH / 2,
-      GameConfig.VIEWPORT_HEIGHT / 2,
-      'PLAY',
+      GameConfig.VIEWPORT_HEIGHT / 2 - 50,
+      'SINGLE PLAYER',
       {
-        fontSize: '32px',
+        fontSize: '24px',
         fontFamily: GameConfig.UI_FONT_FAMILY,
         color: GameConfig.UI_TEXT
       }
     ).setOrigin(0.5);
 
-    // Play button hover effect
-    playButton.on('pointerover', () => {
-      playButton.setScale(1.1);
-      playText.setScale(1.1);
+    // Multiplayer button
+    const multiplayerButton = this.add.rectangle(
+      GameConfig.VIEWPORT_WIDTH / 2,
+      GameConfig.VIEWPORT_HEIGHT / 2 + 10,
+      250,
+      50,
+      GameConfig.COLORS.SNAKE_BODY
+    ).setInteractive({ useHandCursor: true });
+
+    const multiplayerText = this.add.text(
+      GameConfig.VIEWPORT_WIDTH / 2,
+      GameConfig.VIEWPORT_HEIGHT / 2 + 10,
+      'MULTIPLAYER',
+      {
+        fontSize: '24px',
+        fontFamily: GameConfig.UI_FONT_FAMILY,
+        color: GameConfig.UI_TEXT
+      }
+    ).setOrigin(0.5);
+
+    // Button hover effects
+    [singlePlayerButton, multiplayerButton].forEach((button, index) => {
+      const text = index === 0 ? singlePlayerText : multiplayerText;
+      
+      button.on('pointerover', () => {
+        button.setScale(1.05);
+        text.setScale(1.05);
+      });
+
+      button.on('pointerout', () => {
+        button.setScale(1);
+        text.setScale(1);
+      });
     });
 
-    playButton.on('pointerout', () => {
-      playButton.setScale(1);
-      playText.setScale(1);
-    });
-
-    playButton.on('pointerdown', () => {
+    singlePlayerButton.on('pointerdown', () => {
       this.scene.start('GameScene');
+    });
+
+    multiplayerButton.on('pointerdown', () => {
+      this.scene.start('MultiplayerGameScene');
     });
 
     // High score display
