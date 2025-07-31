@@ -95,10 +95,12 @@ export class MenuScene extends Phaser.Scene {
     });
 
     createRoomButton.on('pointerdown', () => {
+      console.log('🏠 CREATE ROOM button clicked - starting RoomSelectionScene');
       this.scene.start('RoomSelectionScene', { mode: 'create' });
     });
 
     joinRoomButton.on('pointerdown', () => {
+      console.log('🚪 JOIN ROOM button clicked - starting RoomSelectionScene');
       this.scene.start('RoomSelectionScene', { mode: 'join' });
     });
 

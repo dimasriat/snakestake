@@ -101,7 +101,14 @@ export class MultiplayerGameScene extends Phaser.Scene {
     
     // M key to return to menu
     this.input.keyboard?.on('keydown-M', () => {
-      this.networkManager.disconnect();
+      console.log('🔑 M key pressed - returning to menu from game');
+      try {
+        this.networkManager.disconnect();
+        console.log('✅ NetworkManager disconnected from game scene');
+      } catch (error) {
+        console.warn('⚠️ Error disconnecting NetworkManager from game scene:', error);
+      }
+      console.log('🎬 Starting MenuScene from game');
       this.scene.start('MenuScene');
     });
     

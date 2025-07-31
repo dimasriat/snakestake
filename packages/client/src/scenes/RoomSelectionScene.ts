@@ -10,6 +10,7 @@ export class RoomSelectionScene extends Phaser.Scene {
   private roomCodeInput: string = '';
   private currentRoomCode: string = '';
   private isCreator: boolean = false;
+  private keyboardHandler?: (event: KeyboardEvent) => void;
   
   // UI Elements
   private titleText!: Phaser.GameObjects.Text;
@@ -29,6 +30,13 @@ export class RoomSelectionScene extends Phaser.Scene {
     this.mode = data.mode || 'create';
     this.playerName = data.playerName || localStorage.getItem('playerName') || `Player${Math.floor(Math.random() * 1000)}`;
     localStorage.setItem('playerName', this.playerName);
+    
+    // Reset room code input state
+    this.roomCodeInput = '';
+    this.currentRoomCode = '';
+    this.isCreator = false;
+    
+    console.log(`RoomSelectionScene initialized in ${this.mode} mode for player ${this.playerName}`);
   }
   
   create() {
@@ -41,7 +49,18 @@ export class RoomSelectionScene extends Phaser.Scene {
     // Create UI
     this.createUI();
     
-    // Set up network manager
+    // Set up network manager with cleanup check
+    if (this.networkManager) {
+      console.log('Cleaning up existing NetworkManager');
+      try {
+        this.networkManager.disconnect();
+        // Note: NetworkManager doesn't have removeAllListeners method
+        // Individual listeners are cleaned up when we create a new instance
+      } catch (error) {
+        console.warn('Error during NetworkManager cleanup:', error);
+      }
+    }
+    
     this.networkManager = new NetworkManager();
     this.setupNetworkHandlers();
     
@@ -197,17 +216,32 @@ export class RoomSelectionScene extends Phaser.Scene {
   
   private setupKeyboardInput() {
     if (this.mode === 'join') {
-      this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
+      // Remove any existing keyboard handler first
+      if (this.keyboardHandler) {
+        this.input.keyboard?.off('keydown', this.keyboardHandler);
+      }
+      
+      // Create new keyboard handler
+      this.keyboardHandler = (event: KeyboardEvent) => {
+        console.log(`Room code input - Key pressed: ${event.key}, current input: ${this.roomCodeInput}`);
+        
         if (event.key >= '0' && event.key <= '9' && this.roomCodeInput.length < 4) {
           this.roomCodeInput += event.key;
           this.updateRoomCodeInputDisplay();
+          console.log(`Added digit: ${event.key}, new input: ${this.roomCodeInput}`);
         } else if (event.key === 'Backspace') {
           this.roomCodeInput = this.roomCodeInput.slice(0, -1);
           this.updateRoomCodeInputDisplay();
+          console.log(`Backspace pressed, new input: ${this.roomCodeInput}`);
         } else if (event.key === 'Enter' && this.roomCodeInput.length === 4) {
+          console.log(`Enter pressed with complete code: ${this.roomCodeInput}`);
           this.joinRoom();
         }
-      });
+      };
+      
+      // Add the new keyboard handler
+      this.input.keyboard?.on('keydown', this.keyboardHandler);
+      console.log('Keyboard input handler set up for join mode');
     }
   }
   
@@ -278,6 +312,11 @@ export class RoomSelectionScene extends Phaser.Scene {
     
     this.networkManager.on('gameStarted', () => {
       console.log('🚀 Game started! Transitioning to game scene');
+      console.log('📦 Passing data to MultiplayerGameScene:', {
+        roomCode: this.currentRoomCode,
+        playerName: this.playerName,
+        hasNetworkManager: !!this.networkManager
+      });
       this.scene.start('MultiplayerGameScene', { 
         roomCode: this.currentRoomCode,
         playerName: this.playerName,
@@ -319,9 +358,16 @@ export class RoomSelectionScene extends Phaser.Scene {
   }
   
   private goBack() {
+    console.log('🔙 Going back to menu - cleaning up room selection scene');
     if (this.networkManager) {
-      this.networkManager.disconnect();
+      try {
+        this.networkManager.disconnect();
+        console.log('✅ NetworkManager disconnected successfully');
+      } catch (error) {
+        console.warn('⚠️ Error disconnecting NetworkManager:', error);
+      }
     }
+    console.log('🎬 Starting MenuScene');
     this.scene.start('MenuScene');
   }
   
@@ -345,7 +391,25 @@ export class RoomSelectionScene extends Phaser.Scene {
   }
   
   shutdown() {
-    // Clean up keyboard listeners
-    this.input.keyboard?.removeAllListeners();
+    console.log('RoomSelectionScene shutting down - cleaning up resources');
+    
+    // Clean up specific keyboard handler
+    if (this.keyboardHandler) {
+      this.input.keyboard?.off('keydown', this.keyboardHandler);
+      this.keyboardHandler = undefined;
+      console.log('Removed specific keyboard handler');
+    }
+    
+    // Clean up network manager
+    if (this.networkManager) {
+      try {
+        this.networkManager.disconnect();
+        // Note: NetworkManager doesn't have removeAllListeners method
+        // The disconnect() call handles the cleanup
+        console.log('Cleaned up NetworkManager');
+      } catch (error) {
+        console.warn('Error during NetworkManager shutdown cleanup:', error);
+      }
+    }
   }
 }
