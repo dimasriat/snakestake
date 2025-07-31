@@ -3,6 +3,7 @@ import { NetworkManager } from '../network/NetworkManager';
 import { GameStateUpdate, PlayerInput } from '@snakestake/shared';
 import { GAME_CONSTANTS } from '@snakestake/shared';
 import { MultiplayerBoundary } from '../entities/MultiplayerBoundary';
+import { GameConfig } from '../utils/GameConfig';
 
 interface RemotePlayer {
   id: string;
@@ -276,6 +277,7 @@ export class MultiplayerGameScene extends Phaser.Scene {
       playerData.name,
       {
         fontSize: '14px',
+        fontFamily: GameConfig.UI_FONT_FAMILY,
         color: '#ffffff',
         stroke: '#000000',
         strokeThickness: 2
@@ -407,18 +409,21 @@ export class MultiplayerGameScene extends Phaser.Scene {
     // Score and length
     this.scoreText = this.add.text(20, 20, 'Score: 0 | Length: 0', {
       fontSize: '20px',
+      fontFamily: GameConfig.UI_FONT_FAMILY,
       color: '#ffffff'
     }).setScrollFactor(0);
     
     // Connection status
     this.connectionStatus = this.add.text(20, 50, 'Connecting...', {
       fontSize: '16px',
+      fontFamily: GameConfig.UI_FONT_FAMILY,
       color: '#ffff00'
     }).setScrollFactor(0);
     
     // Leaderboard
     this.leaderboardText = this.add.text(GAME_CONSTANTS.VIEWPORT_WIDTH - 20, 20, '', {
       fontSize: '14px',
+      fontFamily: GameConfig.UI_FONT_FAMILY,
       color: '#ffffff'
     }).setOrigin(1, 0).setScrollFactor(0);
     
@@ -429,6 +434,7 @@ export class MultiplayerGameScene extends Phaser.Scene {
       'Arrow Keys: Turn | Space: Boost | M: Menu | D: Debug',
       {
         fontSize: '16px',
+        fontFamily: GameConfig.UI_FONT_FAMILY,
         color: '#ffffff'
       }
     ).setOrigin(0.5, 1).setScrollFactor(0).setAlpha(0.7);
@@ -454,6 +460,7 @@ export class MultiplayerGameScene extends Phaser.Scene {
       'You Died!\nPress R to Respawn',
       {
         fontSize: '32px',
+        fontFamily: GameConfig.UI_FONT_FAMILY,
         color: '#ff0000',
         align: 'center'
       }
@@ -490,6 +497,7 @@ export class MultiplayerGameScene extends Phaser.Scene {
       message,
       {
         fontSize: '24px',
+        fontFamily: GameConfig.UI_FONT_FAMILY,
         color: '#ff0000',
         align: 'center',
         wordWrap: { width: GAME_CONSTANTS.VIEWPORT_WIDTH - 100 }
@@ -512,6 +520,7 @@ export class MultiplayerGameScene extends Phaser.Scene {
         'RECONNECT',
         {
           fontSize: '20px',
+          fontFamily: GameConfig.UI_FONT_FAMILY,
           color: '#000000'
         }
       ).setOrigin(0.5).setScrollFactor(0);
@@ -612,7 +621,7 @@ export class MultiplayerGameScene extends Phaser.Scene {
     this.debugText = this.add.text(10, 10, 'Debug Log:\n', {
       fontSize: '12px',
       color: '#00ff00',
-      fontFamily: 'monospace',
+      fontFamily: GameConfig.UI_FONT_FAMILY,
       wordWrap: { width: 380 }
     });
     this.debugContainer.add(this.debugText);

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { NetworkManager } from '../network/NetworkManager';
 import { GAME_CONSTANTS } from '@snakestake/shared';
+import { GameConfig } from '../utils/GameConfig';
 
 export class RoomSelectionScene extends Phaser.Scene {
   private networkManager!: NetworkManager;
@@ -62,6 +63,7 @@ export class RoomSelectionScene extends Phaser.Scene {
       this.mode === 'create' ? 'Creating Room...' : 'Join Room',
       {
         fontSize: '36px',
+        fontFamily: GameConfig.UI_FONT_FAMILY,
         color: '#ffffff',
         fontStyle: 'bold'
       }
@@ -74,6 +76,7 @@ export class RoomSelectionScene extends Phaser.Scene {
       '',
       {
         fontSize: '48px',
+        fontFamily: GameConfig.UI_FONT_FAMILY,
         color: '#00ff00',
         fontStyle: 'bold'
       }
@@ -86,6 +89,7 @@ export class RoomSelectionScene extends Phaser.Scene {
       'Enter Room Code: ____',
       {
         fontSize: '24px',
+        fontFamily: GameConfig.UI_FONT_FAMILY,
         color: '#ffffff'
       }
     ).setOrigin(0.5).setVisible(this.mode === 'join');
@@ -97,6 +101,7 @@ export class RoomSelectionScene extends Phaser.Scene {
       this.mode === 'create' ? 'Connecting...' : `Playing as: ${this.playerName}`,
       {
         fontSize: '18px',
+        fontFamily: GameConfig.UI_FONT_FAMILY,
         color: '#ffff00'
       }
     ).setOrigin(0.5);
@@ -116,6 +121,7 @@ export class RoomSelectionScene extends Phaser.Scene {
       'START GAME',
       {
         fontSize: '24px',
+        fontFamily: GameConfig.UI_FONT_FAMILY,
         color: '#000000',
         fontStyle: 'bold'
       }
@@ -136,6 +142,7 @@ export class RoomSelectionScene extends Phaser.Scene {
       'BACK',
       {
         fontSize: '18px',
+        fontFamily: GameConfig.UI_FONT_FAMILY,
         color: '#ffffff'
       }
     ).setOrigin(0.5);
@@ -150,6 +157,7 @@ export class RoomSelectionScene extends Phaser.Scene {
       this.mode === 'join' ? 'Type 4-digit room code and press Enter' : 'Share your room code with friends!',
       {
         fontSize: '16px',
+        fontFamily: GameConfig.UI_FONT_FAMILY,
         color: '#ffffff'
       }
     ).setOrigin(0.5).setAlpha(0.7);

@@ -2,16 +2,11 @@ import Phaser from 'phaser';
 import { GameConfig } from '../utils/GameConfig';
 
 export class MenuScene extends Phaser.Scene {
-  private highScore: number = 0;
-
   constructor() {
     super({ key: 'MenuScene' });
   }
 
   create() {
-    // Load high score
-    const savedHighScore = localStorage.getItem(GameConfig.HIGH_SCORE_KEY);
-    this.highScore = savedHighScore ? parseInt(savedHighScore) : 0;
 
     // Create background
     this.cameras.main.setBackgroundColor(GameConfig.COLORS.BACKGROUND);
@@ -42,30 +37,11 @@ export class MenuScene extends Phaser.Scene {
       ease: 'Sine.easeInOut'
     });
 
-    // Single Player button
-    const singlePlayerButton = this.add.rectangle(
-      GameConfig.VIEWPORT_WIDTH / 2,
-      GameConfig.VIEWPORT_HEIGHT / 2 - 50,
-      250,
-      50,
-      GameConfig.COLORS.SNAKE_HEAD
-    ).setInteractive({ useHandCursor: true });
-
-    const singlePlayerText = this.add.text(
-      GameConfig.VIEWPORT_WIDTH / 2,
-      GameConfig.VIEWPORT_HEIGHT / 2 - 50,
-      'SINGLE PLAYER',
-      {
-        fontSize: '24px',
-        fontFamily: GameConfig.UI_FONT_FAMILY,
-        color: GameConfig.UI_TEXT
-      }
-    ).setOrigin(0.5);
 
     // Create Room button
     const createRoomButton = this.add.rectangle(
       GameConfig.VIEWPORT_WIDTH / 2,
-      GameConfig.VIEWPORT_HEIGHT / 2 + 10,
+      GameConfig.VIEWPORT_HEIGHT / 2 - 30,
       250,
       50,
       GameConfig.COLORS.SNAKE_BODY
@@ -73,7 +49,7 @@ export class MenuScene extends Phaser.Scene {
 
     const createRoomText = this.add.text(
       GameConfig.VIEWPORT_WIDTH / 2,
-      GameConfig.VIEWPORT_HEIGHT / 2 + 10,
+      GameConfig.VIEWPORT_HEIGHT / 2 - 30,
       'CREATE ROOM',
       {
         fontSize: '24px',
@@ -85,7 +61,7 @@ export class MenuScene extends Phaser.Scene {
     // Join Room button
     const joinRoomButton = this.add.rectangle(
       GameConfig.VIEWPORT_WIDTH / 2,
-      GameConfig.VIEWPORT_HEIGHT / 2 + 70,
+      GameConfig.VIEWPORT_HEIGHT / 2 + 30,
       250,
       50,
       0x0088ff
@@ -93,7 +69,7 @@ export class MenuScene extends Phaser.Scene {
 
     const joinRoomText = this.add.text(
       GameConfig.VIEWPORT_WIDTH / 2,
-      GameConfig.VIEWPORT_HEIGHT / 2 + 70,
+      GameConfig.VIEWPORT_HEIGHT / 2 + 30,
       'JOIN ROOM',
       {
         fontSize: '24px',
@@ -103,8 +79,8 @@ export class MenuScene extends Phaser.Scene {
     ).setOrigin(0.5);
 
     // Button hover effects
-    [singlePlayerButton, createRoomButton, joinRoomButton].forEach((button, index) => {
-      const texts = [singlePlayerText, createRoomText, joinRoomText];
+    [createRoomButton, joinRoomButton].forEach((button, index) => {
+      const texts = [createRoomText, joinRoomText];
       const text = texts[index];
       
       button.on('pointerover', () => {
@@ -118,10 +94,6 @@ export class MenuScene extends Phaser.Scene {
       });
     });
 
-    singlePlayerButton.on('pointerdown', () => {
-      this.scene.start('GameScene');
-    });
-
     createRoomButton.on('pointerdown', () => {
       this.scene.start('RoomSelectionScene', { mode: 'create' });
     });
@@ -130,25 +102,12 @@ export class MenuScene extends Phaser.Scene {
       this.scene.start('RoomSelectionScene', { mode: 'join' });
     });
 
-    // High score display
-    if (this.highScore > 0) {
-      this.add.text(
-        GameConfig.VIEWPORT_WIDTH / 2,
-        GameConfig.VIEWPORT_HEIGHT * 0.7,
-        `High Score: ${this.highScore}`,
-        {
-          fontSize: '24px',
-          fontFamily: GameConfig.UI_FONT_FAMILY,
-          color: GameConfig.UI_TEXT
-        }
-      ).setOrigin(0.5);
-    }
 
     // Instructions
     this.add.text(
       GameConfig.VIEWPORT_WIDTH / 2,
-      GameConfig.VIEWPORT_HEIGHT * 0.85,
-      'Use Arrow Keys to turn left and right',
+      GameConfig.VIEWPORT_HEIGHT * 0.8,
+      'Compete with other players in real-time!',
       {
         fontSize: '18px',
         fontFamily: GameConfig.UI_FONT_FAMILY,
@@ -158,10 +117,10 @@ export class MenuScene extends Phaser.Scene {
 
     this.add.text(
       GameConfig.VIEWPORT_WIDTH / 2,
-      GameConfig.VIEWPORT_HEIGHT * 0.9,
-      'Survive the shrinking zone! Eat food to grow.',
+      GameConfig.VIEWPORT_HEIGHT * 0.85,
+      'Use Arrow Keys to turn • Survive the shrinking zone!',
       {
-        fontSize: '18px',
+        fontSize: '16px',
         fontFamily: GameConfig.UI_FONT_FAMILY,
         color: GameConfig.UI_TEXT
       }
