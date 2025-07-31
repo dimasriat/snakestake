@@ -8,7 +8,7 @@ const app = express();
 const httpServer = createServer(app);
 const io = new Server<ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData>(httpServer, {
   cors: {
-    origin: "http://localhost:5173", // Vite dev server
+    origin: ["http://localhost:5173", "http://localhost:3001"], // Vite dev server on either port
     methods: ["GET", "POST"]
   }
 });
@@ -25,7 +25,7 @@ app.get('/health', (req, res) => {
 const gameServer = new GameServer(io);
 
 // Start the server
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 3004;
 httpServer.listen(PORT, () => {
   console.log(`🐍 SnakeStake server running on port ${PORT}`);
   gameServer.start();

@@ -62,8 +62,8 @@ export class MenuScene extends Phaser.Scene {
       }
     ).setOrigin(0.5);
 
-    // Multiplayer button
-    const multiplayerButton = this.add.rectangle(
+    // Create Room button
+    const createRoomButton = this.add.rectangle(
       GameConfig.VIEWPORT_WIDTH / 2,
       GameConfig.VIEWPORT_HEIGHT / 2 + 10,
       250,
@@ -71,10 +71,30 @@ export class MenuScene extends Phaser.Scene {
       GameConfig.COLORS.SNAKE_BODY
     ).setInteractive({ useHandCursor: true });
 
-    const multiplayerText = this.add.text(
+    const createRoomText = this.add.text(
       GameConfig.VIEWPORT_WIDTH / 2,
       GameConfig.VIEWPORT_HEIGHT / 2 + 10,
-      'MULTIPLAYER',
+      'CREATE ROOM',
+      {
+        fontSize: '24px',
+        fontFamily: GameConfig.UI_FONT_FAMILY,
+        color: GameConfig.UI_TEXT
+      }
+    ).setOrigin(0.5);
+
+    // Join Room button
+    const joinRoomButton = this.add.rectangle(
+      GameConfig.VIEWPORT_WIDTH / 2,
+      GameConfig.VIEWPORT_HEIGHT / 2 + 70,
+      250,
+      50,
+      0x0088ff
+    ).setInteractive({ useHandCursor: true });
+
+    const joinRoomText = this.add.text(
+      GameConfig.VIEWPORT_WIDTH / 2,
+      GameConfig.VIEWPORT_HEIGHT / 2 + 70,
+      'JOIN ROOM',
       {
         fontSize: '24px',
         fontFamily: GameConfig.UI_FONT_FAMILY,
@@ -83,8 +103,9 @@ export class MenuScene extends Phaser.Scene {
     ).setOrigin(0.5);
 
     // Button hover effects
-    [singlePlayerButton, multiplayerButton].forEach((button, index) => {
-      const text = index === 0 ? singlePlayerText : multiplayerText;
+    [singlePlayerButton, createRoomButton, joinRoomButton].forEach((button, index) => {
+      const texts = [singlePlayerText, createRoomText, joinRoomText];
+      const text = texts[index];
       
       button.on('pointerover', () => {
         button.setScale(1.05);
@@ -101,8 +122,12 @@ export class MenuScene extends Phaser.Scene {
       this.scene.start('GameScene');
     });
 
-    multiplayerButton.on('pointerdown', () => {
-      this.scene.start('MultiplayerGameScene');
+    createRoomButton.on('pointerdown', () => {
+      this.scene.start('RoomSelectionScene', { mode: 'create' });
+    });
+
+    joinRoomButton.on('pointerdown', () => {
+      this.scene.start('RoomSelectionScene', { mode: 'join' });
     });
 
     // High score display

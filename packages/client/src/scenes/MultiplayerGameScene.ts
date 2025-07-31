@@ -44,6 +44,13 @@ export class MultiplayerGameScene extends Phaser.Scene {
     super({ key: 'MultiplayerGameScene' });
   }
   
+  init(data: any) {
+    if (data.networkManager) {
+      this.networkManager = data.networkManager;
+      console.log('Using existing network manager from room selection');
+    }
+  }
+  
   create() {
     console.log('Creating multiplayer game scene');
     
@@ -61,13 +68,11 @@ export class MultiplayerGameScene extends Phaser.Scene {
     // Set up keyboard input
     this.cursors = this.input.keyboard!.createCursorKeys();
     
-    // Set up network manager
-    this.networkManager = new NetworkManager();
+    // Set up network manager (if not already provided)
+    if (!this.networkManager) {
+      this.networkManager = new NetworkManager();
+    }
     this.setupNetworkHandlers();
-    
-    // Try to join game
-    const playerName = localStorage.getItem('playerName') || `Player${Math.floor(Math.random() * 1000)}`;
-    this.networkManager.joinGame(playerName);
   }
   
   private setupNetworkHandlers() {
@@ -351,9 +356,8 @@ export class MultiplayerGameScene extends Phaser.Scene {
       overlay.destroy();
       deathText.destroy();
       
-      // Rejoin game
-      const playerName = localStorage.getItem('playerName') || `Player${Math.floor(Math.random() * 1000)}`;
-      this.networkManager.joinGame(playerName);
+      // Return to menu (death respawn in room mode should be handled differently)
+      this.scene.start('MenuScene');
     });
   }
   
@@ -421,9 +425,8 @@ export class MultiplayerGameScene extends Phaser.Scene {
         this.connectionStatus.setText('Reconnecting...').setColor('#ffff00');
         this.networkManager.reconnect();
         
-        // Try to rejoin
-        const playerName = localStorage.getItem('playerName') || `Player${Math.floor(Math.random() * 1000)}`;
-        this.networkManager.joinGame(playerName);
+        // Return to menu for reconnection
+        this.scene.start('MenuScene');
       });
     }
   }

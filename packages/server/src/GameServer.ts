@@ -14,42 +14,86 @@ export class GameServer {
   }
   
   start() {
-    // Create default room
-    const defaultRoom = new GameRoom('default', this.io);
-    this.rooms.set('default', defaultRoom);
-    defaultRoom.start();
-    
-    console.log('Game server started with default room');
+    console.log('Game server started - rooms will be created on demand');
+  }
+  
+  private generateRoomCode(): string {
+    let roomCode: string;
+    do {
+      roomCode = Math.floor(1000 + Math.random() * 9000).toString(); // 4-digit code
+    } while (this.rooms.has(roomCode));
+    return roomCode;
   }
   
   private setupSocketHandlers() {
     this.io.on('connection', (socket: Socket<ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData>) => {
       console.log(`Player connected: ${socket.id}`);
       
-      socket.on('join', (data) => {
-        const roomId = 'default'; // For now, everyone joins the default room
-        const room = this.rooms.get(roomId);
+      socket.on('createRoom', (data) => {
+        const roomCode = this.generateRoomCode();
+        const room = new GameRoom(roomCode, this.io);
+        this.rooms.set(roomCode, room);
+        room.start();
         
-        if (room) {
-          const playerId = socket.id;
-          socket.data.playerId = playerId;
-          socket.data.roomId = roomId;
-          
-          // Join socket.io room
-          socket.join(roomId);
-          
-          // Add player to game room
-          room.addPlayer(playerId, data.name, socket);
-          this.playerToRoom.set(playerId, roomId);
-          
-          // Send join confirmation with game config
-          socket.emit('joined', {
-            playerId,
-            gameConfig: GAME_CONSTANTS
-          });
-          
-          console.log(`Player ${data.name} (${playerId}) joined room ${roomId}`);
+        // Add creator to the room
+        const playerId = socket.id;
+        socket.data.playerId = playerId;
+        socket.data.roomId = roomCode;
+        
+        // Join socket.io room
+        socket.join(roomCode);
+        
+        // Add player to game room
+        room.addPlayer(playerId, data.playerName, socket);
+        this.playerToRoom.set(playerId, roomCode);
+        
+        // Send room created confirmation
+        socket.emit('roomCreated', { roomCode });
+        
+        // Send joined confirmation
+        socket.emit('roomJoined', {
+          roomCode,
+          playerId,
+          gameConfig: GAME_CONSTANTS
+        });
+        
+        console.log(`Player ${data.playerName} (${playerId}) created room ${roomCode}`);
+      });
+      
+      socket.on('joinRoom', (data) => {
+        const room = this.rooms.get(data.roomCode);
+        
+        if (!room) {
+          socket.emit('roomNotFound');
+          console.log(`Player tried to join non-existent room: ${data.roomCode}`);
+          return;
         }
+        
+        if (room.getPlayerCount() >= 8) { // Max 8 players per room
+          socket.emit('roomFull');
+          console.log(`Player tried to join full room: ${data.roomCode}`);
+          return;
+        }
+        
+        const playerId = socket.id;
+        socket.data.playerId = playerId;
+        socket.data.roomId = data.roomCode;
+        
+        // Join socket.io room
+        socket.join(data.roomCode);
+        
+        // Add player to game room
+        room.addPlayer(playerId, data.playerName, socket);
+        this.playerToRoom.set(playerId, data.roomCode);
+        
+        // Send join confirmation
+        socket.emit('roomJoined', {
+          roomCode: data.roomCode,
+          playerId,
+          gameConfig: GAME_CONSTANTS
+        });
+        
+        console.log(`Player ${data.playerName} (${playerId}) joined room ${data.roomCode}`);
       });
       
       socket.on('input', (data: PlayerInput) => {
@@ -71,9 +115,18 @@ export class GameServer {
         const { playerId, roomId } = socket.data;
         if (playerId && roomId) {
           const room = this.rooms.get(roomId);
-          room?.removePlayer(playerId);
+          if (room) {
+            room.removePlayer(playerId);
+            
+            // Clean up empty rooms
+            if (room.getPlayerCount() === 0) {
+              room.stop();
+              this.rooms.delete(roomId);
+              console.log(`Removed empty room: ${roomId}`);
+            }
+          }
           this.playerToRoom.delete(playerId);
-          console.log(`Player ${playerId} disconnected`);
+          console.log(`Player ${playerId} disconnected from room ${roomId}`);
         }
       });
     });

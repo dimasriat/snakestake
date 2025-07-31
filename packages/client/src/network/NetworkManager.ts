@@ -8,8 +8,9 @@ export class NetworkManager {
   private callbacks: Map<string, Function[]> = new Map();
   private pendingJoinRequest: string | null = null;
   private connectionTimeout: NodeJS.Timeout | null = null;
+  private pendingRoomOperation: { type: 'create' | 'join'; data: any } | null = null;
   
-  constructor(serverUrl: string = 'http://localhost:3000') {
+  constructor(serverUrl: string = 'http://localhost:3004') {
     console.log('🔌 Attempting to connect to server:', serverUrl);
     this.socket = io(serverUrl, {
       timeout: 10000, // 10 second timeout
@@ -26,11 +27,17 @@ export class NetworkManager {
       this.clearConnectionTimeout();
       this.emit('connected');
       
-      // Process pending join request
-      if (this.pendingJoinRequest) {
-        console.log('🎮 Sending pending join request for:', this.pendingJoinRequest);
-        this.socket.emit('join', { name: this.pendingJoinRequest });
-        this.pendingJoinRequest = null;
+      // Process pending room operation
+      if (this.pendingRoomOperation) {
+        console.log('🎮 Processing pending room operation:', this.pendingRoomOperation.type);
+        if (this.pendingRoomOperation.type === 'create') {
+          console.log('📤 Sending queued create room request');
+          this.socket.emit('createRoom', this.pendingRoomOperation.data);
+        } else if (this.pendingRoomOperation.type === 'join') {
+          console.log('📤 Sending queued join room request');
+          this.socket.emit('joinRoom', this.pendingRoomOperation.data);
+        }
+        this.pendingRoomOperation = null;
       }
     });
     
@@ -53,10 +60,25 @@ export class NetworkManager {
       this.emit('connectionTimeout');
     });
     
-    this.socket.on('joined', (data) => {
-      console.log('🎮 Successfully joined game:', data);
+    this.socket.on('roomCreated', (data) => {
+      console.log('🏠 Room created:', data);
+      this.emit('roomCreated', data);
+    });
+    
+    this.socket.on('roomJoined', (data) => {
+      console.log('🚪 Room joined:', data);
       this.playerId = data.playerId;
-      this.emit('joined', data);
+      this.emit('roomJoined', data);
+    });
+    
+    this.socket.on('roomNotFound', () => {
+      console.log('❌ Room not found');
+      this.emit('roomNotFound');
+    });
+    
+    this.socket.on('roomFull', () => {
+      console.log('🚫 Room is full');
+      this.emit('roomFull');
     });
     
     this.socket.on('gameState', (data: GameStateUpdate) => {
@@ -103,14 +125,25 @@ export class NetworkManager {
     }
   }
   
-  joinGame(playerName: string) {
-    console.log('🎮 Attempting to join game as:', playerName);
+  createRoom(playerName: string) {
+    console.log('🏠 Creating room for player:', playerName);
     if (this.connected) {
-      console.log('📤 Sending join request immediately');
-      this.socket.emit('join', { name: playerName });
+      console.log('📤 Sending create room request immediately');
+      this.socket.emit('createRoom', { playerName });
     } else {
-      console.log('⏳ Connection not ready, queuing join request');
-      this.pendingJoinRequest = playerName;
+      console.log('⏳ Connection not ready, queuing create room request');
+      this.pendingRoomOperation = { type: 'create', data: { playerName } };
+    }
+  }
+  
+  joinRoom(roomCode: string, playerName: string) {
+    console.log('🚪 Joining room:', roomCode, 'as player:', playerName);
+    if (this.connected) {
+      console.log('📤 Sending join room request immediately');
+      this.socket.emit('joinRoom', { roomCode, playerName });
+    } else {
+      console.log('⏳ Connection not ready, queuing join room request');
+      this.pendingRoomOperation = { type: 'join', data: { roomCode, playerName } };
     }
   }
   
@@ -174,6 +207,7 @@ export class NetworkManager {
     this.connected = false;
     this.playerId = null;
     this.pendingJoinRequest = null;
+    this.pendingRoomOperation = null;
     this.socket.disconnect();
   }
 }
