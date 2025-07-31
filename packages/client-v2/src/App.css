@@ -1,3 +1,10 @@
+@font-face {
+  font-family: 'm6x11';
+  src: url('/m6x11.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+}
+
 .app {
   min-height: 100vh;
   width: 100vw;
@@ -13,6 +20,7 @@
 .app-header {
   text-align: center;
   margin-bottom: 10px;
+  padding-top: 20px;
 }
 
 .app-header h1 {
@@ -20,12 +28,14 @@
   font-size: 2rem;
   margin-bottom: 5px;
   text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+  font-family: 'm6x11', monospace;
 }
 
 .app-header p {
   color: #e0e6ff;
   font-size: 1rem;
   margin: 0;
+  font-family: 'm6x11', monospace;
 }
 
 .app-main {
@@ -57,6 +67,7 @@
   background: rgba(0, 0, 0, 0.2);
   border-radius: 25px;
   backdrop-filter: blur(10px);
+  font-family: 'm6x11', monospace;
 }
 
 /* Responsive design */
