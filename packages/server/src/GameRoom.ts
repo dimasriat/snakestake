@@ -15,6 +15,8 @@ export class GameRoom {
   private networkUpdateAccumulator: number = 0;
   private gameLoopInterval?: NodeJS.Timeout;
   private foodSpawnAccumulator: number = 0;
+  private creatorId: string | null = null;
+  private gameStarted: boolean = false;
   
   constructor(id: string, io: Server<ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData>) {
     this.id = id;
@@ -23,8 +25,17 @@ export class GameRoom {
   }
   
   start() {
-    this.lastUpdateTime = Date.now();
+    if (this.gameStarted) return;
+    
+    this.gameStarted = true;
     this.spawnInitialFood();
+    
+    // Notify all players game has started
+    this.io.to(this.id).emit('gameStarted');
+    
+    // Set lastUpdateTime right before starting the game loop
+    // This prevents huge deltaTime on first update
+    this.lastUpdateTime = Date.now();
     
     // Start game loop
     const tickRate = 1000 / GAME_CONSTANTS.SERVER_TICK_RATE;
@@ -38,6 +49,8 @@ export class GameRoom {
   }
   
   private update() {
+    if (!this.gameStarted) return;
+    
     const now = Date.now();
     const deltaTime = now - this.lastUpdateTime;
     this.lastUpdateTime = now;
@@ -69,6 +82,9 @@ export class GameRoom {
   }
   
   private checkPlayerCollisions(player: Player) {
+    // Debug logging for boundary check
+    const head = player.getHead();
+    
     // Check food collisions
     this.food.forEach((food, foodId) => {
       if (this.collisionSystem.checkCircleCollision(
@@ -101,25 +117,50 @@ export class GameRoom {
         );
         
         if (collision) {
-          this.killPlayer(player);
+          this.killPlayer(player, `Collision with player ${otherPlayer.name}`);
         }
       }
     });
     
     // Check self collision
     if (player.checkSelfCollision()) {
-      this.killPlayer(player);
+      console.log(`Player ${player.id} died from self collision`);
+      this.killPlayer(player, 'Self collision');
     }
     
     // Check boundary collision
-    const head = player.getHead();
     if (head.x < 0 || head.x > GAME_CONSTANTS.WORLD_WIDTH ||
         head.y < 0 || head.y > GAME_CONSTANTS.WORLD_HEIGHT) {
-      this.killPlayer(player);
+      console.log(`Killing player ${player.id} - out of bounds at (${head.x}, ${head.y})`);
+      console.log(`World bounds: 0,0 to ${GAME_CONSTANTS.WORLD_WIDTH},${GAME_CONSTANTS.WORLD_HEIGHT}`);
+      this.killPlayer(player, `Out of bounds at (${head.x.toFixed(2)}, ${head.y.toFixed(2)})`);
     }
   }
   
-  private killPlayer(player: Player) {
+  private killPlayer(player: Player, reason: string = 'unknown') {
+    const deathInfo = {
+      playerId: player.id,
+      event: 'death' as const,
+      reason,
+      position: player.getHead(),
+      details: {
+        aliveTime: player.getAliveTime(),
+        segments: player.getSegments().map(s => ({ x: s.x, y: s.y })),
+        worldBounds: { width: GAME_CONSTANTS.WORLD_WIDTH, height: GAME_CONSTANTS.WORLD_HEIGHT }
+      },
+      timestamp: Date.now()
+    };
+    
+    console.log(`\n=== KILLING PLAYER ${player.id} ===`);
+    console.log(`Reason: ${reason}`);
+    console.log(`Player alive time: ${deathInfo.details.aliveTime}ms`);
+    console.log(`Head position: (${deathInfo.position.x}, ${deathInfo.position.y})`);
+    console.log(`All segments:`, player.getSegments().map(s => `(${s.x.toFixed(2)}, ${s.y.toFixed(2)})`));
+    console.log(`=== END KILL INFO ===\n`);
+    
+    // Send debug info to all clients in the room
+    this.io.to(this.id).emit('debugInfo', deathInfo);
+    
     player.die();
     
     // Drop food where the snake died
@@ -223,21 +264,51 @@ export class GameRoom {
   }
   
   addPlayer(playerId: string, name: string, socket: Socket) {
+    // Calculate safe spawn area considering initial snake length
+    // Need extra margin because snake can face any direction
+    const safeMargin = GAME_CONSTANTS.SNAKE_INITIAL_SIZE * GAME_CONSTANTS.SNAKE_MIN_DISTANCE + 100;
+    
+    // Spawn within safe boundaries
+    const spawnX = safeMargin + Math.random() * (GAME_CONSTANTS.WORLD_WIDTH - 2 * safeMargin);
+    const spawnY = safeMargin + Math.random() * (GAME_CONSTANTS.WORLD_HEIGHT - 2 * safeMargin);
+    
+    console.log(`Spawning player ${playerId} at (${spawnX}, ${spawnY})`);
+    console.log(`Safe margin: ${safeMargin}, World: ${GAME_CONSTANTS.WORLD_WIDTH}x${GAME_CONSTANTS.WORLD_HEIGHT}`);
+    
     const player = new Player(
       playerId,
       name,
-      Math.random() * GAME_CONSTANTS.WORLD_WIDTH,
-      Math.random() * GAME_CONSTANTS.WORLD_HEIGHT,
+      spawnX,
+      spawnY,
       socket
     );
     
+    // Log initial segments
+    console.log(`Player ${playerId} segments:`, player.getSegments().map(s => `(${s.x.toFixed(2)}, ${s.y.toFixed(2)})`));
+    
     this.players.set(playerId, player);
+    
+    // Send spawn debug info
+    const spawnInfo = {
+      playerId,
+      event: 'spawn' as const,
+      position: { x: spawnX, y: spawnY },
+      details: {
+        segments: player.getSegments().map(s => ({ x: s.x, y: s.y })),
+        angle: player.angle,
+        worldBounds: { width: GAME_CONSTANTS.WORLD_WIDTH, height: GAME_CONSTANTS.WORLD_HEIGHT },
+        safeMargin
+      },
+      timestamp: Date.now()
+    };
+    
+    this.io.to(this.id).emit('debugInfo', spawnInfo);
   }
   
   removePlayer(playerId: string) {
     const player = this.players.get(playerId);
     if (player && player.isAlive) {
-      this.killPlayer(player);
+      this.killPlayer(player, 'Player disconnected');
     }
     this.players.delete(playerId);
     
@@ -254,5 +325,17 @@ export class GameRoom {
   
   getPlayerCount(): number {
     return this.players.size;
+  }
+  
+  setCreator(playerId: string) {
+    this.creatorId = playerId;
+  }
+  
+  isCreator(playerId: string): boolean {
+    return this.creatorId === playerId;
+  }
+  
+  canStartGame(playerId: string): boolean {
+    return this.isCreator(playerId) && !this.gameStarted;
   }
 }

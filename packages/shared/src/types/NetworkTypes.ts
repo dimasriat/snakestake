@@ -4,22 +4,32 @@ import { PlayerState, FoodItem, PlayerInput, LeaderboardEntry, Position } from '
 export interface ClientToServerEvents {
   createRoom: (data: { playerName: string }) => void;
   joinRoom: (data: { roomCode: string; playerName: string }) => void;
+  startGame: () => void;
   input: (data: PlayerInput) => void;
   ping: (timestamp: number) => void;
 }
 
 // Server to Client messages
 export interface ServerToClientEvents {
-  roomCreated: (data: { roomCode: string }) => void;
-  roomJoined: (data: { roomCode: string; playerId: string; gameConfig: any }) => void;
+  roomCreated: (data: { roomCode: string; isCreator: boolean }) => void;
+  roomJoined: (data: { roomCode: string; playerId: string; gameConfig: any; isCreator: boolean }) => void;
   roomNotFound: () => void;
   roomFull: () => void;
+  gameStarted: () => void;
   gameState: (data: GameStateUpdate) => void;
   playerDied: (data: { playerId: string; droppedFood: FoodItem[] }) => void;
   playerLeft: (data: { playerId: string }) => void;
   foodEaten: (data: { playerId: string; foodId: string; newSegments: number }) => void;
   pong: (data: { clientTime: number; serverTime: number }) => void;
   error: (message: string) => void;
+  debugInfo: (data: {
+    playerId: string;
+    event: 'death' | 'spawn' | 'collision';
+    reason?: string;
+    position?: Position;
+    details?: any;
+    timestamp: number;
+  }) => void;
 }
 
 export interface GameStateUpdate {

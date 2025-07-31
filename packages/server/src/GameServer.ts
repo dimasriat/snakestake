@@ -33,12 +33,14 @@ export class GameServer {
         const roomCode = this.generateRoomCode();
         const room = new GameRoom(roomCode, this.io);
         this.rooms.set(roomCode, room);
-        room.start();
         
         // Add creator to the room
         const playerId = socket.id;
         socket.data.playerId = playerId;
         socket.data.roomId = roomCode;
+        
+        // Set creator
+        room.setCreator(playerId);
         
         // Join socket.io room
         socket.join(roomCode);
@@ -48,13 +50,14 @@ export class GameServer {
         this.playerToRoom.set(playerId, roomCode);
         
         // Send room created confirmation
-        socket.emit('roomCreated', { roomCode });
+        socket.emit('roomCreated', { roomCode, isCreator: true });
         
         // Send joined confirmation
         socket.emit('roomJoined', {
           roomCode,
           playerId,
-          gameConfig: GAME_CONSTANTS
+          gameConfig: GAME_CONSTANTS,
+          isCreator: true
         });
         
         console.log(`Player ${data.playerName} (${playerId}) created room ${roomCode}`);
@@ -90,10 +93,24 @@ export class GameServer {
         socket.emit('roomJoined', {
           roomCode: data.roomCode,
           playerId,
-          gameConfig: GAME_CONSTANTS
+          gameConfig: GAME_CONSTANTS,
+          isCreator: false
         });
         
         console.log(`Player ${data.playerName} (${playerId}) joined room ${data.roomCode}`);
+      });
+      
+      socket.on('startGame', () => {
+        const { playerId, roomId } = socket.data;
+        if (playerId && roomId) {
+          const room = this.rooms.get(roomId);
+          if (room && room.canStartGame(playerId)) {
+            room.start();
+            console.log(`Game started in room ${roomId} by creator ${playerId}`);
+          } else {
+            socket.emit('error', 'Only the room creator can start the game');
+          }
+        }
       });
       
       socket.on('input', (data: PlayerInput) => {

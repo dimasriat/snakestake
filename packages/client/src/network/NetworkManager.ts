@@ -81,6 +81,11 @@ export class NetworkManager {
       this.emit('roomFull');
     });
     
+    this.socket.on('gameStarted', () => {
+      console.log('🚀 Game started!');
+      this.emit('gameStarted');
+    });
+    
     this.socket.on('gameState', (data: GameStateUpdate) => {
       this.emit('gameState', data);
     });
@@ -106,6 +111,11 @@ export class NetworkManager {
     this.socket.on('error', (message) => {
       console.error('⚠️ Server error:', message);
       this.emit('error', message);
+    });
+    
+    this.socket.on('debugInfo', (data) => {
+      console.log('🐞 Debug info:', data);
+      this.emit('debugInfo', data);
     });
   }
   
@@ -144,6 +154,16 @@ export class NetworkManager {
     } else {
       console.log('⏳ Connection not ready, queuing join room request');
       this.pendingRoomOperation = { type: 'join', data: { roomCode, playerName } };
+    }
+  }
+  
+  startGame() {
+    console.log('🎮 Requesting game start');
+    if (this.connected) {
+      console.log('📤 Sending start game request');
+      this.socket.emit('startGame');
+    } else {
+      console.error('❌ Cannot start game: not connected');
     }
   }
   

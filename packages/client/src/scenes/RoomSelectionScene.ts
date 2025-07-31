@@ -8,6 +8,7 @@ export class RoomSelectionScene extends Phaser.Scene {
   private playerName: string = '';
   private roomCodeInput: string = '';
   private currentRoomCode: string = '';
+  private isCreator: boolean = false;
   
   // UI Elements
   private titleText!: Phaser.GameObjects.Text;
@@ -221,8 +222,9 @@ export class RoomSelectionScene extends Phaser.Scene {
     });
     
     this.networkManager.on('roomCreated', (data: any) => {
-      console.log('🏠 Room created:', data.roomCode);
+      console.log('🏠 Room created:', data.roomCode, 'isCreator:', data.isCreator);
       this.currentRoomCode = data.roomCode;
+      this.isCreator = data.isCreator;
       this.titleText.setText('Room Created!');
       this.roomCodeDisplay.setText(`Room Code: ${data.roomCode}`).setVisible(true);
       this.statusText.setText('Waiting for players...');
@@ -230,12 +232,13 @@ export class RoomSelectionScene extends Phaser.Scene {
     });
     
     this.networkManager.on('roomJoined', (data: any) => {
-      console.log('🚪 Joined room:', data.roomCode);
+      console.log('🚪 Joined room:', data.roomCode, 'isCreator:', data.isCreator);
       this.currentRoomCode = data.roomCode;
+      this.isCreator = data.isCreator;
       this.titleText.setText('Joined Room!');
       this.roomCodeDisplay.setText(`Room Code: ${data.roomCode}`).setVisible(true);
       this.roomCodeInputDisplay.setVisible(false);
-      this.statusText.setText('Ready to play!');
+      this.statusText.setText(this.isCreator ? 'Ready to start!' : 'Waiting for host to start...');
       this.showStartButton();
     });
     
@@ -264,6 +267,15 @@ export class RoomSelectionScene extends Phaser.Scene {
       this.statusText.setText('Server not responding. Try again later.').setColor('#ff0000');
       this.titleText.setText('Connection Timeout');
     });
+    
+    this.networkManager.on('gameStarted', () => {
+      console.log('🚀 Game started! Transitioning to game scene');
+      this.scene.start('MultiplayerGameScene', { 
+        roomCode: this.currentRoomCode,
+        playerName: this.playerName,
+        networkManager: this.networkManager 
+      });
+    });
   }
   
   private createRoom() {
@@ -280,17 +292,22 @@ export class RoomSelectionScene extends Phaser.Scene {
   }
   
   private showStartButton() {
-    this.startGameButton.setVisible(true);
-    this.startGameButtonText.setVisible(true);
+    if (this.isCreator) {
+      this.startGameButton.setVisible(true);
+      this.startGameButtonText.setVisible(true);
+    } else {
+      // Non-creators see waiting message
+      this.startGameButton.setVisible(false);
+      this.startGameButtonText.setVisible(false);
+    }
   }
   
   private startGame() {
-    console.log('🎮 Starting game in room:', this.currentRoomCode);
-    this.scene.start('MultiplayerGameScene', { 
-      roomCode: this.currentRoomCode,
-      playerName: this.playerName,
-      networkManager: this.networkManager 
-    });
+    if (this.isCreator) {
+      console.log('🎮 Requesting game start in room:', this.currentRoomCode);
+      this.statusText.setText('Starting game...');
+      this.networkManager.startGame();
+    }
   }
   
   private goBack() {

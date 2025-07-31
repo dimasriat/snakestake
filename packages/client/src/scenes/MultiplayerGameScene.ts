@@ -23,6 +23,12 @@ export class MultiplayerGameScene extends Phaser.Scene {
   private myPlayerId: string | null = null;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   
+  // Debug overlay
+  private debugContainer!: Phaser.GameObjects.Container;
+  private debugText!: Phaser.GameObjects.Text;
+  private debugLog: string[] = [];
+  private showDebug: boolean = false;
+  
   // UI elements
   private scoreText!: Phaser.GameObjects.Text;
   private leaderboardText!: Phaser.GameObjects.Text;
@@ -68,6 +74,28 @@ export class MultiplayerGameScene extends Phaser.Scene {
     // Set up keyboard input
     this.cursors = this.input.keyboard!.createCursorKeys();
     
+    // M key to return to menu
+    this.input.keyboard?.on('keydown-M', () => {
+      this.networkManager.disconnect();
+      this.scene.start('MenuScene');
+    });
+    
+    // D key to toggle debug overlay
+    this.input.keyboard?.on('keydown-D', () => {
+      this.toggleDebugOverlay();
+    });
+    
+    // C key to copy debug log to clipboard
+    this.input.keyboard?.on('keydown-C', () => {
+      if (this.showDebug) {
+        const debugData = this.debugLog.join('\n');
+        navigator.clipboard.writeText(debugData).then(() => {
+          this.addDebugLog('Debug log copied to clipboard!');
+          this.updateDebugOverlay();
+        });
+      }
+    });
+    
     // Set up network manager (if not already provided)
     if (!this.networkManager) {
       this.networkManager = new NetworkManager();
@@ -99,8 +127,8 @@ export class MultiplayerGameScene extends Phaser.Scene {
       this.showConnectionError('Server is not responding. Click to retry.', true);
     });
     
-    this.networkManager.on('joined', (data: any) => {
-      console.log('🎮 Game scene: Successfully joined as player:', data.playerId);
+    this.networkManager.on('roomJoined', (data: any) => {
+      console.log('🎮 Game scene: Successfully joined room:', data.roomCode, 'as player:', data.playerId);
       this.myPlayerId = data.playerId;
       this.connectionStatus.setText('Playing').setColor('#00ff00');
       this.hideConnectionError();
@@ -120,6 +148,22 @@ export class MultiplayerGameScene extends Phaser.Scene {
     this.networkManager.on('error', (message: string) => {
       console.error('⚠️ Network error:', message);
       this.connectionStatus.setText(`Error: ${message}`).setColor('#ff0000');
+    });
+    
+    this.networkManager.on('debugInfo', (data: any) => {
+      this.addDebugLog(`[${data.event}] Player: ${data.playerId}`);
+      
+      if (data.event === 'death') {
+        this.addDebugLog(`Death reason: ${data.reason}`);
+        this.addDebugLog(`Position: (${data.position.x.toFixed(2)}, ${data.position.y.toFixed(2)})`);
+        this.addDebugLog(`Alive time: ${data.details.aliveTime}ms`);
+      } else if (data.event === 'spawn') {
+        this.addDebugLog(`Spawn at: (${data.position.x.toFixed(2)}, ${data.position.y.toFixed(2)})`);
+        this.addDebugLog(`Angle: ${data.details.angle.toFixed(2)} rad`);
+        this.addDebugLog(`Safe margin: ${data.details.safeMargin}`);
+      }
+      
+      this.updateDebugOverlay();
     });
   }
   
@@ -321,12 +365,15 @@ export class MultiplayerGameScene extends Phaser.Scene {
     this.add.text(
       GAME_CONSTANTS.VIEWPORT_WIDTH / 2,
       GAME_CONSTANTS.VIEWPORT_HEIGHT - 20,
-      'Arrow Keys: Turn | Space: Boost | M: Menu',
+      'Arrow Keys: Turn | Space: Boost | M: Menu | D: Debug',
       {
         fontSize: '16px',
         color: '#ffffff'
       }
     ).setOrigin(0.5, 1).setScrollFactor(0).setAlpha(0.7);
+    
+    // Create debug overlay (hidden by default)
+    this.createDebugOverlay();
   }
   
   private showDeathScreen() {
@@ -485,5 +532,71 @@ export class MultiplayerGameScene extends Phaser.Scene {
       food.sprite.destroy();
     });
     this.food.clear();
+  }
+  
+  private createDebugOverlay() {
+    // Create container for debug overlay
+    this.debugContainer = this.add.container(10, 100);
+    this.debugContainer.setScrollFactor(0);
+    
+    // Background for debug text
+    const bg = this.add.rectangle(0, 0, 400, 300, 0x000000, 0.8);
+    bg.setOrigin(0, 0);
+    this.debugContainer.add(bg);
+    
+    // Debug text
+    this.debugText = this.add.text(10, 10, 'Debug Log:\n', {
+      fontSize: '12px',
+      color: '#00ff00',
+      fontFamily: 'monospace',
+      wordWrap: { width: 380 }
+    });
+    this.debugContainer.add(this.debugText);
+    
+    // Initially hidden
+    this.debugContainer.setVisible(false);
+  }
+  
+  private toggleDebugOverlay() {
+    this.showDebug = !this.showDebug;
+    this.debugContainer.setVisible(this.showDebug);
+    
+    if (this.showDebug) {
+      this.addDebugLog('Debug overlay enabled');
+      this.updateDebugOverlay();
+    }
+  }
+  
+  private addDebugLog(message: string) {
+    const timestamp = new Date().toLocaleTimeString();
+    this.debugLog.push(`[${timestamp}] ${message}`);
+    
+    // Keep only last 20 messages
+    if (this.debugLog.length > 20) {
+      this.debugLog.shift();
+    }
+  }
+  
+  private updateDebugOverlay() {
+    if (!this.debugText) return;
+    
+    let debugDisplay = 'Debug Log:\n';
+    debugDisplay += '--------------------\n';
+    
+    // Add player info if available
+    if (this.myPlayerId) {
+      const myPlayer = this.players.get(this.myPlayerId);
+      if (myPlayer) {
+        const pos = myPlayer.headSprite;
+        debugDisplay += `Player ID: ${this.myPlayerId}\n`;
+        debugDisplay += `Position: (${pos.x.toFixed(2)}, ${pos.y.toFixed(2)})\n`;
+        debugDisplay += `--------------------\n`;
+      }
+    }
+    
+    // Add debug log messages
+    debugDisplay += this.debugLog.join('\n');
+    
+    this.debugText.setText(debugDisplay);
   }
 }

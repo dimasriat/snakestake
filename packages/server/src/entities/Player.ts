@@ -22,6 +22,7 @@ export class Player {
   
   private path: Position[] = [];
   private aliveTime: number = 0;
+  private spawnTime: number;
   
   constructor(id: string, name: string, x: number, y: number, socket: Socket) {
     this.id = id;
@@ -29,30 +30,38 @@ export class Player {
     this.socket = socket;
     this.speed = GAME_CONSTANTS.SNAKE_INITIAL_SPEED;
     this.color = this.generateColor();
+    this.spawnTime = Date.now();
     
-    // Initialize snake segments
+    // Random initial angle
+    this.angle = Math.random() * Math.PI * 2;
+    
+    // Initialize snake segments in the opposite direction of movement
     for (let i = 0; i < GAME_CONSTANTS.SNAKE_INITIAL_SIZE; i++) {
-      const segmentX = x - (i * GAME_CONSTANTS.SNAKE_MIN_DISTANCE);
+      const segmentX = x - (i * GAME_CONSTANTS.SNAKE_MIN_DISTANCE * Math.cos(this.angle));
+      const segmentY = y - (i * GAME_CONSTANTS.SNAKE_MIN_DISTANCE * Math.sin(this.angle));
       this.segments.push({
         x: segmentX,
-        y: y,
+        y: segmentY,
         size: GAME_CONSTANTS.SNAKE_SEGMENT_SIZE
       });
-      this.path.push({ x: segmentX, y });
+      this.path.push({ x: segmentX, y: segmentY });
     }
   }
   
   update(deltaTime: number) {
     if (!this.isAlive) return;
     
-    this.aliveTime += deltaTime;
+    // Cap deltaTime to prevent huge jumps (max 100ms)
+    const cappedDeltaTime = Math.min(deltaTime, 100);
+    
+    this.aliveTime += cappedDeltaTime;
     
     // Update angle based on input
     if (this.input.turningLeft) {
-      this.angle -= (GAME_CONSTANTS.SNAKE_TURN_RATE * Math.PI / 180) * (deltaTime / 16.67);
+      this.angle -= (GAME_CONSTANTS.SNAKE_TURN_RATE * Math.PI / 180) * (cappedDeltaTime / 16.67);
     }
     if (this.input.turningRight) {
-      this.angle += (GAME_CONSTANTS.SNAKE_TURN_RATE * Math.PI / 180) * (deltaTime / 16.67);
+      this.angle += (GAME_CONSTANTS.SNAKE_TURN_RATE * Math.PI / 180) * (cappedDeltaTime / 16.67);
     }
     
     // Normalize angle
@@ -67,7 +76,7 @@ export class Player {
     // Handle boost cost
     if (this.input.boosting && this.segments.length > GAME_CONSTANTS.SNAKE_INITIAL_SIZE) {
       // Lose segments while boosting
-      const segmentsToLose = GAME_CONSTANTS.SNAKE_BOOST_COST * (deltaTime / 1000);
+      const segmentsToLose = GAME_CONSTANTS.SNAKE_BOOST_COST * (cappedDeltaTime / 1000);
       if (segmentsToLose >= 1) {
         this.segments.pop();
       }
@@ -75,7 +84,7 @@ export class Player {
     
     // Move head
     const head = this.segments[0];
-    const moveDistance = currentSpeed * (deltaTime / 1000);
+    const moveDistance = currentSpeed * (cappedDeltaTime / 1000);
     const newHeadX = head.x + Math.cos(this.angle) * moveDistance;
     const newHeadY = head.y + Math.sin(this.angle) * moveDistance;
     
@@ -181,6 +190,10 @@ export class Player {
   
   addScore(points: number) {
     this.score += points;
+  }
+  
+  getAliveTime(): number {
+    return Date.now() - this.spawnTime;
   }
   
   private generateColor(): number {
