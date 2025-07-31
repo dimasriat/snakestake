@@ -4,6 +4,7 @@ import { GAME_CONSTANTS } from '@snakestake/shared';
 import { Player } from './entities/Player.js';
 import { Food } from './entities/Food.js';
 import { CollisionSystem } from './systems/CollisionSystem.js';
+import { BoundarySystem } from './systems/BoundarySystem.js';
 
 export class GameRoom {
   private id: string;
@@ -11,6 +12,7 @@ export class GameRoom {
   private players: Map<string, Player> = new Map();
   private food: Map<string, Food> = new Map();
   private collisionSystem: CollisionSystem;
+  private boundarySystem: BoundarySystem;
   private lastUpdateTime: number = 0;
   private networkUpdateAccumulator: number = 0;
   private gameLoopInterval?: NodeJS.Timeout;
@@ -22,6 +24,7 @@ export class GameRoom {
     this.id = id;
     this.io = io;
     this.collisionSystem = new CollisionSystem();
+    this.boundarySystem = new BoundarySystem();
   }
   
   start() {
@@ -29,6 +32,9 @@ export class GameRoom {
     
     this.gameStarted = true;
     this.spawnInitialFood();
+    
+    // Start boundary system
+    this.boundarySystem.start();
     
     // Notify all players game has started
     this.io.to(this.id).emit('gameStarted');
@@ -46,6 +52,9 @@ export class GameRoom {
     if (this.gameLoopInterval) {
       clearInterval(this.gameLoopInterval);
     }
+    
+    // Stop boundary system
+    this.boundarySystem.stop();
   }
   
   private update() {
@@ -128,12 +137,19 @@ export class GameRoom {
       this.killPlayer(player, 'Self collision');
     }
     
-    // Check boundary collision
-    if (head.x < 0 || head.x > GAME_CONSTANTS.WORLD_WIDTH ||
-        head.y < 0 || head.y > GAME_CONSTANTS.WORLD_HEIGHT) {
-      console.log(`Killing player ${player.id} - out of bounds at (${head.x}, ${head.y})`);
-      console.log(`World bounds: 0,0 to ${GAME_CONSTANTS.WORLD_WIDTH},${GAME_CONSTANTS.WORLD_HEIGHT}`);
-      this.killPlayer(player, `Out of bounds at (${head.x.toFixed(2)}, ${head.y.toFixed(2)})`);
+    // Check boundary collision - circular boundary
+    if (this.boundarySystem.isCircleOutsideBoundary(head.x, head.y, GAME_CONSTANTS.SNAKE_SEGMENT_SIZE)) {
+      const boundaryState = this.boundarySystem.getState();
+      console.log(`Killing player ${player.id} - outside circular boundary at (${head.x}, ${head.y})`);
+      console.log(`Boundary center: (${boundaryState.centerX}, ${boundaryState.centerY}), radius: ${boundaryState.radius}`);
+      this.killPlayer(player, `Outside boundary at (${head.x.toFixed(2)}, ${head.y.toFixed(2)})`);
+    }
+    
+    // Also check world bounds to prevent going completely off-map
+    if (head.x < -100 || head.x > GAME_CONSTANTS.WORLD_WIDTH + 100 ||
+        head.y < -100 || head.y > GAME_CONSTANTS.WORLD_HEIGHT + 100) {
+      console.log(`Killing player ${player.id} - way out of world bounds at (${head.x}, ${head.y})`);
+      this.killPlayer(player, `Out of world at (${head.x.toFixed(2)}, ${head.y.toFixed(2)})`);
     }
   }
   
@@ -219,6 +235,7 @@ export class GameRoom {
     this.players.forEach((player, playerId) => {
       const socket = player.socket;
       if (socket && socket.connected) {
+        const boundaryState = this.boundarySystem.getState();
         const gameState: GameStateUpdate = {
           players: Array.from(this.players.values()).map(p => ({
             id: p.id,
@@ -242,7 +259,14 @@ export class GameRoom {
           })),
           leaderboard,
           serverTime: Date.now(),
-          yourId: playerId
+          yourId: playerId,
+          boundary: {
+            centerX: boundaryState.centerX,
+            centerY: boundaryState.centerY,
+            radius: boundaryState.radius,
+            shrinking: boundaryState.shrinking,
+            nextShrinkTime: boundaryState.nextShrinkTime
+          }
         };
         
         socket.emit('gameState', gameState);
@@ -268,12 +292,14 @@ export class GameRoom {
     // Need extra margin because snake can face any direction
     const safeMargin = GAME_CONSTANTS.SNAKE_INITIAL_SIZE * GAME_CONSTANTS.SNAKE_MIN_DISTANCE + 100;
     
-    // Spawn within safe boundaries
-    const spawnX = safeMargin + Math.random() * (GAME_CONSTANTS.WORLD_WIDTH - 2 * safeMargin);
-    const spawnY = safeMargin + Math.random() * (GAME_CONSTANTS.WORLD_HEIGHT - 2 * safeMargin);
+    // Get safe spawn position within current boundary
+    const spawnPos = this.boundarySystem.getSafeSpawnPosition(safeMargin);
+    const spawnX = spawnPos.x;
+    const spawnY = spawnPos.y;
     
+    const boundaryState = this.boundarySystem.getState();
     console.log(`Spawning player ${playerId} at (${spawnX}, ${spawnY})`);
-    console.log(`Safe margin: ${safeMargin}, World: ${GAME_CONSTANTS.WORLD_WIDTH}x${GAME_CONSTANTS.WORLD_HEIGHT}`);
+    console.log(`Boundary center: (${boundaryState.centerX}, ${boundaryState.centerY}), radius: ${boundaryState.radius}`);
     
     const player = new Player(
       playerId,
@@ -297,6 +323,11 @@ export class GameRoom {
         segments: player.getSegments().map(s => ({ x: s.x, y: s.y })),
         angle: player.angle,
         worldBounds: { width: GAME_CONSTANTS.WORLD_WIDTH, height: GAME_CONSTANTS.WORLD_HEIGHT },
+        boundary: {
+          centerX: boundaryState.centerX,
+          centerY: boundaryState.centerY,
+          radius: boundaryState.radius
+        },
         safeMargin
       },
       timestamp: Date.now()

@@ -56,6 +56,13 @@ export interface GameStateUpdate {
   leaderboard: LeaderboardEntry[];
   serverTime: number;
   yourId?: string;
+  boundary?: {
+    centerX: number;
+    centerY: number;
+    radius: number;
+    shrinking: boolean;
+    nextShrinkTime: number;
+  };
 }
 
 export interface InterServerEvents {

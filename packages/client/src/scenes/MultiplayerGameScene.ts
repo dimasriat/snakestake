@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { NetworkManager } from '../network/NetworkManager';
 import { GameStateUpdate, PlayerInput } from '@snakestake/shared';
 import { GAME_CONSTANTS } from '@snakestake/shared';
+import { MultiplayerBoundary } from '../entities/MultiplayerBoundary';
 
 interface RemotePlayer {
   id: string;
@@ -22,6 +23,7 @@ export class MultiplayerGameScene extends Phaser.Scene {
   private food: Map<string, RemoteFood> = new Map();
   private myPlayerId: string | null = null;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
+  private boundary!: MultiplayerBoundary;
   
   // Debug overlay
   private debugContainer!: Phaser.GameObjects.Container;
@@ -67,6 +69,9 @@ export class MultiplayerGameScene extends Phaser.Scene {
     
     // Create grid
     this.createGrid();
+    
+    // Create boundary
+    this.boundary = new MultiplayerBoundary(this);
     
     // Create UI
     this.createUI();
@@ -176,6 +181,11 @@ export class MultiplayerGameScene extends Phaser.Scene {
     
     // Update leaderboard
     this.updateLeaderboard(gameState.leaderboard);
+    
+    // Update boundary if present
+    if (gameState.boundary) {
+      this.boundary.updateFromServer(gameState.boundary);
+    }
     
     // Update camera to follow own player
     if (this.myPlayerId) {
@@ -493,6 +503,9 @@ export class MultiplayerGameScene extends Phaser.Scene {
   update() {
     if (!this.networkManager.isConnected()) return;
     
+    // Update boundary animation
+    this.boundary.update();
+    
     // Handle input
     const newInput: PlayerInput = {
       turningLeft: this.cursors.left?.isDown || false,
@@ -593,6 +606,18 @@ export class MultiplayerGameScene extends Phaser.Scene {
         debugDisplay += `--------------------\n`;
       }
     }
+    
+    // Add boundary info
+    if (this.boundary) {
+      debugDisplay += `Boundary Radius: ${this.boundary.getCurrentRadius().toFixed(2)}\n`;
+      debugDisplay += `Time to Shrink: ${(this.boundary.getTimeUntilNextShrink() / 1000).toFixed(1)}s\n`;
+      debugDisplay += `Warning: ${this.boundary.isWarning() ? 'YES' : 'NO'}\n`;
+      debugDisplay += `--------------------\n`;
+    }
+    
+    // Add world info
+    debugDisplay += `World: ${GAME_CONSTANTS.WORLD_WIDTH}x${GAME_CONSTANTS.WORLD_HEIGHT}\n`;
+    debugDisplay += `--------------------\n`;
     
     // Add debug log messages
     debugDisplay += this.debugLog.join('\n');
