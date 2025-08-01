@@ -39,6 +39,8 @@ export class MultiplayerGameScene extends Phaser.Scene {
   private maxLength: number = 0;
   private finalRank: number = 0;
   private totalPlayers: number = 0;
+  private initialPlayerCount: number = 0; // Track starting player count
+  private hasWon: boolean = false; // Prevent duplicate victory modals
   
   // Debug overlay
   private debugContainer!: Phaser.GameObjects.Container;
@@ -121,6 +123,9 @@ export class MultiplayerGameScene extends Phaser.Scene {
     this.maxLength = 0;
     this.finalRank = 0;
     this.totalPlayers = 0;
+    this.initialPlayerCount = 0;
+    this.hasWon = false;
+    console.log('🔄 Reset victory state for new game');
     
     // Set up world bounds
     this.physics.world.setBounds(0, 0, GAME_CONSTANTS.WORLD_WIDTH, GAME_CONSTANTS.WORLD_HEIGHT);
@@ -340,6 +345,9 @@ export class MultiplayerGameScene extends Phaser.Scene {
     
     // Update leaderboard
     this.updateLeaderboard(gameState.leaderboard);
+    
+    // Check for victory condition (last man standing)
+    this.checkVictoryCondition(gameState.players);
     
     // Update boundary if present
     if (gameState.boundary) {
@@ -685,6 +693,61 @@ export class MultiplayerGameScene extends Phaser.Scene {
     this.leaderboardText.setText(leaderboardText);
   }
   
+  private checkVictoryCondition(players: any[]) {
+    // Skip if already won or no players data
+    if (this.hasWon || !players || !this.myPlayerId) {
+      return;
+    }
+    
+    // Track initial player count (when we first see more than 1 player)
+    if (this.initialPlayerCount === 0 && players.length > 1) {
+      this.initialPlayerCount = players.length;
+      console.log('🎮 Game started with', this.initialPlayerCount, 'players');
+    }
+    
+    // Only check victory if game started with multiple players
+    if (this.initialPlayerCount <= 1) {
+      return;
+    }
+    
+    // Find local player and count alive players
+    let localPlayer = null;
+    let aliveCount = 0;
+    let alivePlayerIds: string[] = [];
+    
+    players.forEach(player => {
+      if (player.isAlive) {
+        aliveCount++;
+        alivePlayerIds.push(player.id);
+        if (player.id === this.myPlayerId) {
+          localPlayer = player;
+        }
+      }
+    });
+    
+    console.log('🏆 Victory check:', {
+      initialPlayerCount: this.initialPlayerCount,
+      aliveCount,
+      localPlayerAlive: !!localPlayer,
+      alivePlayerIds: alivePlayerIds.map(id => id.substring(0, 8)),
+      hasWon: this.hasWon
+    });
+    
+    // Victory condition: local player alive and only 1 total player alive
+    if (localPlayer && aliveCount === 1 && this.initialPlayerCount > 1) {
+      console.log('🏆 VICTORY! Local player is last man standing!');
+      this.hasWon = true;
+      this.showGameOverModal('victory', {
+        reason: 'Last man standing!',
+        opponentsDefeated: this.initialPlayerCount - 1,
+        victoryData: {
+          aliveCount,
+          initialPlayerCount: this.initialPlayerCount
+        }
+      });
+    }
+  }
+  
   private removePlayer(playerId: string) {
     const player = this.players.get(playerId);
     if (player) {
@@ -1017,7 +1080,7 @@ export class MultiplayerGameScene extends Phaser.Scene {
     this.debugText.setText(debugDisplay);
   }
   
-  private showGameOverModal(reason: 'death' | 'quit' | 'disconnect' | 'error', options: any = {}) {
+  private showGameOverModal(reason: 'death' | 'quit' | 'disconnect' | 'error' | 'victory', options: any = {}) {
     console.log('🎮 showGameOverModal called:', {
       reason,
       options,
@@ -1079,6 +1142,11 @@ export class MultiplayerGameScene extends Phaser.Scene {
     let icon = '💀';
     
     switch (reason) {
+      case 'victory':
+        titleText = 'Victory!';
+        titleColor = '#00ff44';
+        icon = '🏆';
+        break;
       case 'death':
         titleText = 'You Died!';
         titleColor = '#ff4444';
@@ -1141,8 +1209,24 @@ export class MultiplayerGameScene extends Phaser.Scene {
     }).setOrigin(0.5);
     this.gameOverModal.add(timeText);
     
-    // Rank (if available)
-    if (this.finalRank > 0 && this.totalPlayers > 1) {
+    // Rank (if available) or Victory stats
+    if (reason === 'victory' && options.opponentsDefeated) {
+      // Victory-specific stats
+      const victoryText = this.add.text(0, statsY + lineHeight * 3, `🏆 CHAMPION! 🏆`, {
+        fontSize: '24px',
+        fontFamily: GameConfig.UI_FONT_FAMILY,
+        color: '#00ff44',
+        fontStyle: 'bold'
+      }).setOrigin(0.5);
+      this.gameOverModal.add(victoryText);
+      
+      const opponentsText = this.add.text(0, statsY + lineHeight * 4, `Opponents Defeated: ${options.opponentsDefeated}`, {
+        fontSize: '20px',
+        fontFamily: GameConfig.UI_FONT_FAMILY,
+        color: '#ffdd44'
+      }).setOrigin(0.5);
+      this.gameOverModal.add(opponentsText);
+    } else if (this.finalRank > 0 && this.totalPlayers > 1) {
       const rankText = this.add.text(0, statsY + lineHeight * 3, `Final Rank: #${this.finalRank} / ${this.totalPlayers}`, {
         fontSize: '20px',
         fontFamily: GameConfig.UI_FONT_FAMILY,
@@ -1153,7 +1237,10 @@ export class MultiplayerGameScene extends Phaser.Scene {
     
     // Back to Menu button - positioned in world space for reliable clicking
     const buttonX = GameConfig.VIEWPORT_WIDTH / 2;
-    const buttonY = GameConfig.VIEWPORT_HEIGHT / 2 + 150;
+    // Adjust button position based on content (victory modal has extra content)
+    const buttonY = reason === 'victory' && options.opponentsDefeated 
+      ? GameConfig.VIEWPORT_HEIGHT / 2 + 180 
+      : GameConfig.VIEWPORT_HEIGHT / 2 + 150;
     
     const buttonBg = this.add.rectangle(buttonX, buttonY, 200, 50, 0x4a90e2, 1);
     buttonBg.setStrokeStyle(3, 0x6bb6ff, 1); // Thicker stroke for visibility
