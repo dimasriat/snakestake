@@ -1171,15 +1171,6 @@ export class MultiplayerGameScene extends Phaser.Scene {
     console.log(`🔘 Button interactive area: ${buttonBg.input?.hitArea?.width}x${buttonBg.input?.hitArea?.height}`);
     console.log(`🔘 Button cursor enabled: ${(buttonBg.input as any)?.cursor === 'pointer'}`);
     
-    // Test immediate click - add a temporary visual indicator
-    const indicator = this.add.circle(buttonX + 110, buttonY - 30, 8, 0x00ff00, 1);
-    indicator.setScrollFactor(0).setDepth(1010);
-    setTimeout(() => {
-      if (indicator && indicator.scene) {
-        indicator.destroy();
-      }
-    }, 2000); // Remove green dot after 2 seconds
-    
     const buttonText = this.add.text(buttonX, buttonY, 'Back to Menu', {
       fontSize: '20px',
       fontFamily: GameConfig.UI_FONT_FAMILY,
