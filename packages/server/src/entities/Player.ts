@@ -5,6 +5,7 @@ import { GAME_CONSTANTS } from '@snakestake/shared';
 export class Player {
   id: string;
   name: string;
+  walletAddress?: string;
   socket: Socket;
   segments: SnakeSegment[] = [];
   angle: number = 0;
@@ -24,9 +25,10 @@ export class Player {
   private aliveTime: number = 0;
   private spawnTime: number;
   
-  constructor(id: string, name: string, x: number, y: number, socket: Socket) {
+  constructor(id: string, name: string, x: number, y: number, socket: Socket, walletAddress?: string) {
     this.id = id;
     this.name = name || `Player${id.substring(0, 4)}`;
+    this.walletAddress = walletAddress;
     this.socket = socket;
     this.speed = GAME_CONSTANTS.SNAKE_INITIAL_SPEED;
     this.color = this.generateColor();

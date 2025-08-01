@@ -319,15 +319,15 @@ export class RoomSelectionScene extends Phaser.Scene {
   }
   
   private createRoom() {
-    console.log('🏠 Creating room for player:', this.playerName);
-    this.networkManager.createRoom(this.playerName);
+    console.log('🏠 Creating room with wallet connection');
+    this.networkManager.createRoom();
   }
   
   private joinRoom() {
     if (this.roomCodeInput.length === 4) {
       console.log('🚪 Joining room:', this.roomCodeInput);
       this.statusText.setText('Joining room...').setColor('#ffff00');
-      this.networkManager.joinRoom(this.roomCodeInput, this.playerName);
+      this.networkManager.joinRoom(this.roomCodeInput);
     }
   }
   

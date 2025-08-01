@@ -1,8 +1,12 @@
 import { ConnectButton } from '@rainbow-me/rainbowkit'
 import { GameCanvas } from './components/GameCanvas'
+import { WalletGate } from './components/WalletGate'
+import { useGameWallet } from './hooks/useGameWallet'
 import './App.css'
 
 function App() {
+  const { isConnected } = useGameWallet();
+
   return (
     <div className="app">
       <main className="app-main">
@@ -14,7 +18,9 @@ function App() {
               <ConnectButton />
             </div>
           </header>
-          <GameCanvas />
+          <WalletGate>
+            <GameCanvas />
+          </WalletGate>
         </div>
       </main>
     </div>

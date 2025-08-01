@@ -1,5 +1,6 @@
 import { io, Socket } from 'socket.io-client';
 import type { ClientToServerEvents, ServerToClientEvents, GameStateUpdate, PlayerInput } from '@snakestake/shared';
+import { getWalletState } from '../../hooks/useGameWallet';
 
 export class NetworkManager {
   private socket: Socket<ServerToClientEvents, ClientToServerEvents>;
@@ -135,25 +136,39 @@ export class NetworkManager {
     }
   }
   
-  createRoom(playerName: string) {
-    console.log('🏠 Creating room for player:', playerName);
+  createRoom() {
+    const walletState = getWalletState();
+    if (!walletState.address) {
+      console.error('❌ Cannot create room: wallet not connected');
+      this.emit('error', 'Wallet not connected');
+      return;
+    }
+    
+    console.log('🏠 Creating room for wallet:', walletState.shortAddress);
     if (this.connected) {
       console.log('📤 Sending create room request immediately');
-      this.socket.emit('createRoom', { playerName });
+      this.socket.emit('createRoom', { walletAddress: walletState.address });
     } else {
       console.log('⏳ Connection not ready, queuing create room request');
-      this.pendingRoomOperation = { type: 'create', data: { playerName } };
+      this.pendingRoomOperation = { type: 'create', data: { walletAddress: walletState.address } };
     }
   }
   
-  joinRoom(roomCode: string, playerName: string) {
-    console.log('🚪 Joining room:', roomCode, 'as player:', playerName);
+  joinRoom(roomCode: string) {
+    const walletState = getWalletState();
+    if (!walletState.address) {
+      console.error('❌ Cannot join room: wallet not connected');
+      this.emit('error', 'Wallet not connected');
+      return;
+    }
+    
+    console.log('🚪 Joining room:', roomCode, 'as wallet:', walletState.shortAddress);
     if (this.connected) {
       console.log('📤 Sending join room request immediately');
-      this.socket.emit('joinRoom', { roomCode, playerName });
+      this.socket.emit('joinRoom', { roomCode, walletAddress: walletState.address });
     } else {
       console.log('⏳ Connection not ready, queuing join room request');
-      this.pendingRoomOperation = { type: 'join', data: { roomCode, playerName } };
+      this.pendingRoomOperation = { type: 'join', data: { roomCode, walletAddress: walletState.address } };
     }
   }
   

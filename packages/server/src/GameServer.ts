@@ -45,8 +45,9 @@ export class GameServer {
         // Join socket.io room
         socket.join(roomCode);
         
-        // Add player to game room
-        room.addPlayer(playerId, data.playerName, socket);
+        // Add player to game room with wallet address
+        const displayName = `${data.walletAddress.slice(0, 6)}...${data.walletAddress.slice(-4)}`;
+        room.addPlayer(playerId, displayName, socket, data.walletAddress);
         this.playerToRoom.set(playerId, roomCode);
         
         // Send room created confirmation
@@ -60,7 +61,7 @@ export class GameServer {
           isCreator: true
         });
         
-        console.log(`Player ${data.playerName} (${playerId}) created room ${roomCode}`);
+        console.log(`Wallet ${displayName} (${playerId}) created room ${roomCode}`);
       });
       
       socket.on('joinRoom', (data) => {
@@ -85,8 +86,9 @@ export class GameServer {
         // Join socket.io room
         socket.join(data.roomCode);
         
-        // Add player to game room
-        room.addPlayer(playerId, data.playerName, socket);
+        // Add player to game room with wallet address
+        const displayName = `${data.walletAddress.slice(0, 6)}...${data.walletAddress.slice(-4)}`;
+        room.addPlayer(playerId, displayName, socket, data.walletAddress);
         this.playerToRoom.set(playerId, data.roomCode);
         
         // Send join confirmation
@@ -97,7 +99,7 @@ export class GameServer {
           isCreator: false
         });
         
-        console.log(`Player ${data.playerName} (${playerId}) joined room ${data.roomCode}`);
+        console.log(`Wallet ${displayName} (${playerId}) joined room ${data.roomCode}`);
       });
       
       socket.on('startGame', () => {

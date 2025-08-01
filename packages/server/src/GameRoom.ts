@@ -240,6 +240,7 @@ export class GameRoom {
           players: Array.from(this.players.values()).map(p => ({
             id: p.id,
             name: p.name,
+            walletAddress: p.walletAddress || '',
             head: p.getHead(),
             segments: p.getSegments().map(s => ({ x: s.x, y: s.y })),
             angle: p.angle,
@@ -287,7 +288,7 @@ export class GameRoom {
       }));
   }
   
-  addPlayer(playerId: string, name: string, socket: Socket) {
+  addPlayer(playerId: string, name: string, socket: Socket, walletAddress?: string) {
     // Calculate safe spawn area considering initial snake length
     // Need extra margin because snake can face any direction
     const safeMargin = GAME_CONSTANTS.SNAKE_INITIAL_SIZE * GAME_CONSTANTS.SNAKE_MIN_DISTANCE + 100;
@@ -306,7 +307,8 @@ export class GameRoom {
       name,
       spawnX,
       spawnY,
-      socket
+      socket,
+      walletAddress
     );
     
     // Log initial segments
