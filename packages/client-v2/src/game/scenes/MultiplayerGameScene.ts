@@ -104,6 +104,16 @@ export class MultiplayerGameScene extends Phaser.Scene {
     this.localPlayerBody = [];
     console.log('🧹 Cleaned up local player body segments');
     
+    // CRITICAL: Reset game over modal state for new game
+    if (this.gameOverModal) {
+      console.log('🧹 Cleaning up existing game over modal');
+      this.hideGameOverModal();
+    }
+    this.gameOverModal = undefined;
+    this.gameOverOverlay = undefined;
+    this.gameOverEscapeHandler = undefined;
+    console.log('🔄 Reset game over modal state for new game');
+    
     // Initialize game stats
     this.gameStartTime = Date.now();
     this.gameEndTime = 0;
@@ -202,7 +212,8 @@ export class MultiplayerGameScene extends Phaser.Scene {
     
     this.networkManager.on('roomJoined', (data: any) => {
       console.log('🎮 Game scene: Successfully joined room:', data.roomCode, 'as player:', data.playerId);
-      this.myPlayerId = data.playerId;
+      // NOTE: Do NOT set myPlayerId here - let gameState.yourId be the authoritative source
+      console.log('🎯 Received roomJoined playerId:', data.playerId, 'but waiting for gameState.yourId');
       this.connectionStatus.setText('Playing').setColor('#00ff00');
       this.hideConnectionError();
     });
@@ -212,13 +223,53 @@ export class MultiplayerGameScene extends Phaser.Scene {
     });
     
     this.networkManager.on('playerDied', (data: any) => {
-      console.log('💀 Player died:', data.playerId);
-      if (data.playerId === this.myPlayerId) {
-        console.log('💀 Local player died, showing game over modal');
+      console.log('💀 Player died event received:', {
+        diedPlayerId: data.playerId,
+        myPlayerId: this.myPlayerId,
+        exactMatch: data.playerId === this.myPlayerId,
+        dataKeys: Object.keys(data)
+      });
+      
+      // Primary check: exact match
+      let isLocalPlayer = data.playerId === this.myPlayerId;
+      
+      // Fallback check: substring matching for different ID formats
+      if (!isLocalPlayer && this.myPlayerId && data.playerId) {
+        const myId = String(this.myPlayerId);
+        const diedId = String(data.playerId);
+        
+        // Check if either ID contains the other (handles different formats)
+        const substringMatch = myId.includes(diedId) || diedId.includes(myId);
+        if (substringMatch) {
+          console.log('💀 Found player match via substring:', { myId, diedId });
+          isLocalPlayer = true;
+        }
+        
+        // Check if they share a common suffix/prefix (last 8 chars)
+        if (!isLocalPlayer && myId.length >= 8 && diedId.length >= 8) {
+          const myIdSuffix = myId.slice(-8);
+          const diedIdSuffix = diedId.slice(-8);
+          if (myIdSuffix === diedIdSuffix) {
+            console.log('💀 Found player match via ID suffix:', { myIdSuffix, diedIdSuffix });
+            isLocalPlayer = true;
+          }
+        }
+      }
+      
+      console.log('💀 Final death check result:', {
+        isLocalPlayer,
+        willShowModal: isLocalPlayer,
+        currentModalExists: !!this.gameOverModal
+      });
+      
+      if (isLocalPlayer) {
+        console.log('💀 LOCAL PLAYER DIED - showing game over modal');
         this.showGameOverModal('death', {
           reason: 'You were eliminated!',
           deathData: data
         });
+      } else {
+        console.log('💀 Other player died, no modal needed');
       }
     });
     
@@ -814,7 +865,20 @@ export class MultiplayerGameScene extends Phaser.Scene {
     console.log('🔄 MultiplayerGameScene shutting down - cleaning up all resources');
     
     if (this.networkManager) {
+      // CRITICAL: Remove all event listeners to prevent memory leaks and conflicts
+      console.log('🧹 Removing all network event listeners');
+      this.networkManager.removeAllListeners('connected');
+      this.networkManager.removeAllListeners('disconnected');
+      this.networkManager.removeAllListeners('connectionError');
+      this.networkManager.removeAllListeners('connectionTimeout');
+      this.networkManager.removeAllListeners('roomJoined');
+      this.networkManager.removeAllListeners('gameState');
+      this.networkManager.removeAllListeners('playerDied');
+      this.networkManager.removeAllListeners('error');
+      this.networkManager.removeAllListeners('debugInfo');
+      
       this.networkManager.disconnect();
+      console.log('✅ Network manager cleaned up and disconnected');
     }
     
     // Clean up connection error UI
@@ -954,9 +1018,23 @@ export class MultiplayerGameScene extends Phaser.Scene {
   }
   
   private showGameOverModal(reason: 'death' | 'quit' | 'disconnect' | 'error', options: any = {}) {
+    console.log('🎮 showGameOverModal called:', {
+      reason,
+      options,
+      modalExists: !!this.gameOverModal,
+      overlayExists: !!this.gameOverOverlay,
+      myPlayerId: this.myPlayerId,
+      sceneActive: this.scene.isActive()
+    });
+    
     // Prevent multiple modals from being created
     if (this.gameOverModal) {
       console.log('⚠️ Game over modal already exists, ignoring duplicate call');
+      console.log('⚠️ Existing modal details:', {
+        modalVisible: this.gameOverModal.visible,
+        modalActive: this.gameOverModal.active,
+        modalDepth: this.gameOverModal.depth
+      });
       return;
     }
     
@@ -964,7 +1042,12 @@ export class MultiplayerGameScene extends Phaser.Scene {
     this.gameEndTime = Date.now();
     const survivalTime = Math.floor((this.gameEndTime - this.gameStartTime) / 1000);
     
-    console.log('🎮 Showing game over modal:', reason);
+    console.log('🎮 PROCEEDING to show game over modal:', {
+      reason,
+      survivalTime,
+      gameStartTime: this.gameStartTime,
+      gameEndTime: this.gameEndTime
+    });
     
     // Remove any existing modal (safety check)
     this.hideGameOverModal();
