@@ -41,6 +41,7 @@ export class MultiplayerGameScene extends Phaser.Scene {
   private totalPlayers: number = 0;
   private initialPlayerCount: number = 0; // Track starting player count
   private hasWon: boolean = false; // Prevent duplicate victory modals
+  private gameEnded: boolean = false; // Track if game has ended (victory or death)
   
   // Debug overlay
   private debugContainer!: Phaser.GameObjects.Container;
@@ -125,7 +126,8 @@ export class MultiplayerGameScene extends Phaser.Scene {
     this.totalPlayers = 0;
     this.initialPlayerCount = 0;
     this.hasWon = false;
-    console.log('🔄 Reset victory state for new game');
+    this.gameEnded = false;
+    console.log('🔄 Reset victory and game state for new game');
     
     // Set up world bounds
     this.physics.world.setBounds(0, 0, GAME_CONSTANTS.WORLD_WIDTH, GAME_CONSTANTS.WORLD_HEIGHT);
@@ -269,6 +271,11 @@ export class MultiplayerGameScene extends Phaser.Scene {
       
       if (isLocalPlayer) {
         console.log('💀 LOCAL PLAYER DIED - showing game over modal');
+        this.gameEnded = true;
+        
+        // Hide local player visuals (snake disappears)
+        this.hideLocalPlayerVisuals();
+        
         this.showGameOverModal('death', {
           reason: 'You were eliminated!',
           deathData: data
@@ -355,7 +362,7 @@ export class MultiplayerGameScene extends Phaser.Scene {
     }
     
     // Update camera to follow own player - use yourId from server
-    if (gameState.yourId) {
+    if (gameState.yourId && !this.gameEnded) {
       const myPlayer = gameState.players.find(p => p.id === gameState.yourId);
       if (myPlayer && myPlayer.isAlive) {
         // Debug camera movement
@@ -387,6 +394,8 @@ export class MultiplayerGameScene extends Phaser.Scene {
       } else {
         console.log('⚠️ myPlayer not found or not alive:', { yourId: gameState.yourId, found: !!myPlayer, alive: myPlayer?.isAlive });
       }
+    } else if (gameState.yourId && this.gameEnded) {
+      console.log('📷 Camera movement disabled - game has ended');
     } else {
       console.log('❌ No yourId in gameState!');
     }
@@ -737,6 +746,11 @@ export class MultiplayerGameScene extends Phaser.Scene {
     if (localPlayer && aliveCount === 1 && this.initialPlayerCount > 1) {
       console.log('🏆 VICTORY! Local player is last man standing!');
       this.hasWon = true;
+      this.gameEnded = true;
+      
+      // Hide local player visuals (snake disappears)
+      this.hideLocalPlayerVisuals();
+      
       this.showGameOverModal('victory', {
         reason: 'Last man standing!',
         opponentsDefeated: this.initialPlayerCount - 1,
@@ -746,6 +760,34 @@ export class MultiplayerGameScene extends Phaser.Scene {
         }
       });
     }
+  }
+  
+  private hideLocalPlayerVisuals() {
+    console.log('🫥 Hiding local player visuals (snake disappears)');
+    
+    // Hide local player head
+    if (this.localPlayerHead) {
+      this.localPlayerHead.setVisible(false);
+      console.log('🫥 Hidden local player head');
+    }
+    
+    // Hide local player name
+    if (this.localPlayerName) {
+      this.localPlayerName.setVisible(false);
+      console.log('🫥 Hidden local player name');
+    }
+    
+    // Hide all local player body segments
+    this.localPlayerBody.forEach((sprite, index) => {
+      if (sprite) {
+        sprite.setVisible(false);
+      }
+    });
+    if (this.localPlayerBody.length > 0) {
+      console.log(`🫥 Hidden ${this.localPlayerBody.length} local player body segments`);
+    }
+    
+    console.log('✅ Local player visuals completely hidden');
   }
   
   private removePlayer(playerId: string) {
@@ -905,6 +947,11 @@ export class MultiplayerGameScene extends Phaser.Scene {
     
     // Update boundary animation
     this.boundary.update();
+    
+    // Skip input handling if game has ended (victory or death)
+    if (this.gameEnded) {
+      return;
+    }
     
     // Handle input
     const newInput: PlayerInput = {
