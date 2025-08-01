@@ -27,6 +27,11 @@ export class MultiplayerGameScene extends Phaser.Scene {
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private boundary!: MultiplayerBoundary;
   
+  // Local player visuals (temporary for debugging)
+  private localPlayerHead?: Phaser.GameObjects.Arc;
+  private localPlayerBody: Phaser.GameObjects.Arc[] = [];
+  private localPlayerName?: Phaser.GameObjects.Text;
+  
   // Debug overlay
   private debugContainer!: Phaser.GameObjects.Container;
   private debugText!: Phaser.GameObjects.Text;
@@ -85,16 +90,6 @@ export class MultiplayerGameScene extends Phaser.Scene {
     this.connectionLines = this.add.graphics();
     this.connectionLines.setDepth(20); // Above everything
     this.connectionLines.setVisible(false); // Hidden by default
-    
-    // Create a test circle to verify rendering works
-    const testCircle = this.add.circle(
-      GAME_CONSTANTS.WORLD_WIDTH / 2,
-      GAME_CONSTANTS.WORLD_HEIGHT / 2,
-      50,
-      0xff0000
-    );
-    testCircle.setDepth(100);
-    console.log('Created test circle at center of world:', testCircle);
     
     // Set up keyboard input
     this.cursors = this.input.keyboard!.createCursorKeys();
@@ -201,7 +196,31 @@ export class MultiplayerGameScene extends Phaser.Scene {
   }
   
   private updateGameState(gameState: GameStateUpdate) {
-    // Update players
+    // Add comprehensive logging
+    console.log('📊 Received gameState update:', {
+      playerCount: gameState.players?.length || 0,
+      foodCount: gameState.food?.length || 0,
+      yourId: gameState.yourId,
+      hasBoundary: !!gameState.boundary,
+      hasLeaderboard: !!gameState.leaderboard
+    });
+    
+    // CRITICAL: Set myPlayerId from yourId BEFORE processing players
+    if (gameState.yourId && !this.myPlayerId) {
+      this.myPlayerId = gameState.yourId;
+      console.log('🎯 Set myPlayerId from gameState.yourId:', this.myPlayerId);
+    }
+    
+    // Log player data details
+    if (gameState.players) {
+      console.log('👥 Players in gameState:');
+      gameState.players.forEach(p => {
+        const isMe = p.id === this.myPlayerId ? ' (ME)' : '';
+        console.log(`  - ${p.id}${isMe}: ${p.name} | alive: ${p.isAlive} | score: ${p.score} | pos: (${p.head?.x?.toFixed(0)}, ${p.head?.y?.toFixed(0)})`);
+      });
+    }
+    
+    // Update players (will now correctly skip local player)
     this.updatePlayers(gameState.players);
     
     // Update food
@@ -220,8 +239,8 @@ export class MultiplayerGameScene extends Phaser.Scene {
       const myPlayer = gameState.players.find(p => p.id === gameState.yourId);
       if (myPlayer && myPlayer.isAlive) {
         // Debug camera movement
-        console.log(`Moving camera to player ${gameState.yourId} at (${myPlayer.head.x}, ${myPlayer.head.y})`);
-        console.log(`Current camera position: (${this.cameras.main.scrollX}, ${this.cameras.main.scrollY})`);
+        console.log(`📷 Moving camera to player ${gameState.yourId} at (${myPlayer.head.x}, ${myPlayer.head.y})`);
+        console.log(`📷 Current camera position: (${this.cameras.main.scrollX}, ${this.cameras.main.scrollY})`);
         
         this.cameras.main.centerOn(myPlayer.head.x, myPlayer.head.y);
         
@@ -231,15 +250,36 @@ export class MultiplayerGameScene extends Phaser.Scene {
         // Store myPlayerId if not set
         if (!this.myPlayerId) {
           this.myPlayerId = gameState.yourId;
-          console.log('Set myPlayerId to:', this.myPlayerId);
+          console.log('✅ Set myPlayerId to:', this.myPlayerId);
         }
+        
+        // Create a visual indicator for the local player (temporary debug)
+        this.renderLocalPlayer(myPlayer);
+      } else {
+        console.log('⚠️ myPlayer not found or not alive:', { yourId: gameState.yourId, found: !!myPlayer, alive: myPlayer?.isAlive });
       }
     } else {
-      console.log('No yourId in gameState!');
+      console.log('❌ No yourId in gameState!');
     }
   }
   
   private updatePlayers(playersData: any[]) {
+    console.log(`\n🔄 UPDATE PLAYERS - Received ${playersData?.length || 0} players`);
+    
+    if (!playersData || !Array.isArray(playersData)) {
+      console.error('❌ Invalid playersData:', playersData);
+      return;
+    }
+    
+    // Log all player data
+    console.log('📋 All players in update:');
+    playersData.forEach((p, idx) => {
+      console.log(`  [${idx}] ID: ${p.id} | Name: ${p.name} | Alive: ${p.isAlive} | MyPlayer: ${p.id === this.myPlayerId}`);
+    });
+    
+    // Log current tracked players
+    console.log(`📦 Currently tracking ${this.players.size} players:`, Array.from(this.players.keys()));
+    
     // Log opponent angle data reception
     const opponents = playersData.filter(p => p.id !== this.myPlayerId);
     if (opponents.length > 0) {
@@ -253,24 +293,43 @@ export class MultiplayerGameScene extends Phaser.Scene {
     }
     
     // Remove disconnected players
+    const playersToRemove: string[] = [];
     this.players.forEach((player, id) => {
       if (!playersData.find(p => p.id === id)) {
-        this.removePlayer(id);
+        console.log(`🗑️ Removing disconnected player: ${id}`);
+        playersToRemove.push(id);
       }
     });
+    playersToRemove.forEach(id => this.removePlayer(id));
     
     // Update existing players and add new ones
     playersData.forEach(playerData => {
+      // IMPORTANT: Skip the local player - we don't create sprites for ourselves!
+      if (playerData.id === this.myPlayerId) {
+        console.log(`⏭️ Skipping local player: ${playerData.id} (that's me!)`);
+        return; // Skip to next player
+      }
+      
       let player = this.players.get(playerData.id);
       
       if (!player) {
+        console.log(`➕ Creating NEW player: ${playerData.id} (${playerData.name})`);
         // Create new player
         player = this.createRemotePlayer(playerData);
         this.players.set(playerData.id, player);
+        console.log(`✅ Player ${playerData.id} added to players map. Total players: ${this.players.size}`);
+      } else {
+        console.log(`🔄 Updating existing player: ${playerData.id}`);
       }
       
       // Update player visuals
       this.updateRemotePlayer(player, playerData);
+    });
+    
+    // Verify all players are visible
+    console.log('👁️ Player visibility check:');
+    this.players.forEach((player, id) => {
+      console.log(`  - ${id}: sprite visible=${player.headSprite.visible}, name visible=${player.nameText.visible}`);
     });
     
     // Draw connection lines between all snake heads (debug mode only)
@@ -278,35 +337,62 @@ export class MultiplayerGameScene extends Phaser.Scene {
   }
   
   private createRemotePlayer(playerData: any): RemotePlayer {
-    // Debug logging
-    console.log(`Creating player ${playerData.id} with color: 0x${playerData.color.toString(16)}`);
-    console.log(`Position: (${playerData.head.x}, ${playerData.head.y})`);
-    console.log(`Segments:`, playerData.segments);
+    // Enhanced debug logging
+    console.log(`🎮 Creating player sprite for ${playerData.id}`);
+    console.log(`  - Name: ${playerData.name || 'NO NAME'}`);
+    console.log(`  - Color: 0x${playerData.color?.toString(16) || 'NO COLOR'}`);
+    console.log(`  - Head position: (${playerData.head?.x || 0}, ${playerData.head?.y || 0})`);
+    console.log(`  - Is alive: ${playerData.isAlive}`);
+    console.log(`  - Segments count: ${playerData.segments?.length || 0}`);
     
-    const headSprite = this.add.circle(
-      playerData.head.x,
-      playerData.head.y,
-      GAME_CONSTANTS.SNAKE_SEGMENT_SIZE,
-      playerData.color
-    );
+    // Validate player data
+    if (!playerData.head || typeof playerData.head.x !== 'number' || typeof playerData.head.y !== 'number') {
+      console.error('❌ Invalid player head data:', playerData.head);
+      // Create at default position
+      playerData.head = { x: GAME_CONSTANTS.WORLD_WIDTH / 2, y: GAME_CONSTANTS.WORLD_HEIGHT / 2 };
+    }
     
-    // Make sure the sprite is on top
-    headSprite.setDepth(10);
+    // Create head sprite with error handling
+    let headSprite;
+    try {
+      headSprite = this.add.circle(
+        playerData.head.x,
+        playerData.head.y,
+        GAME_CONSTANTS.SNAKE_SEGMENT_SIZE,
+        playerData.color || 0x00ff00 // Default to green if no color
+      );
+      
+      // Make sure the sprite is on top
+      headSprite.setDepth(10);
+      
+      // Add stroke for better visibility
+      headSprite.setStrokeStyle(3, 0xffffff, 1); // White stroke for contrast
+      
+      // Ensure sprite is visible
+      headSprite.setVisible(true);
+      headSprite.setAlpha(1);
+      
+      // Add a bright fill to ensure visibility
+      headSprite.setFillStyle(playerData.color || 0x00ff00, 1);
+      
+      console.log(`✅ Head sprite created successfully at (${headSprite.x}, ${headSprite.y})`);
+    } catch (error) {
+      console.error('❌ Error creating head sprite:', error);
+      // Create a fallback sprite
+      headSprite = this.add.circle(
+        GAME_CONSTANTS.WORLD_WIDTH / 2,
+        GAME_CONSTANTS.WORLD_HEIGHT / 2,
+        GAME_CONSTANTS.SNAKE_SEGMENT_SIZE,
+        0xff0000 // Red for error
+      );
+    }
     
-    // Add stroke for better visibility
-    headSprite.setStrokeStyle(3, playerData.color, 1);
-    
-    // Ensure sprite is visible
-    headSprite.setVisible(true);
-    headSprite.setAlpha(1);
-    
-    // Add a bright fill to ensure visibility
-    headSprite.setFillStyle(playerData.color, 1);
-    
+    // Create name text with null checks
+    const displayName = playerData.name || `Player ${playerData.id.substring(0, 6)}`;
     const nameText = this.add.text(
       playerData.head.x,
       playerData.head.y - 30,
-      playerData.name,
+      displayName,
       {
         fontSize: '14px',
         fontFamily: GameConfig.UI_FONT_FAMILY,
@@ -316,17 +402,25 @@ export class MultiplayerGameScene extends Phaser.Scene {
       }
     ).setOrigin(0.5).setDepth(11);
     
+    // Debug sprite creation results
+    console.log(`📍 Sprite verification:`);
+    console.log(`  - Head sprite exists: ${!!headSprite}`);
+    console.log(`  - Position: (${headSprite.x}, ${headSprite.y})`);
+    console.log(`  - Visible: ${headSprite.visible}`);
+    console.log(`  - Alpha: ${headSprite.alpha}`);
+    console.log(`  - Depth: ${headSprite.depth}`);
+    console.log(`  - Name text: "${displayName}"`);
     
-    // Debug sprite creation
-    console.log(`Head sprite created:`, headSprite);
-    console.log(`- Position: (${headSprite.x}, ${headSprite.y})`);
-    console.log(`- Visible: ${headSprite.visible}`);
-    console.log(`- Alpha: ${headSprite.alpha}`);
-    console.log(`- Depth: ${headSprite.depth}`);
+    // Check if sprite is within camera bounds
+    const cameraBounds = this.cameras.main.getBounds();
+    console.log(`📷 Camera bounds: (${cameraBounds.x}, ${cameraBounds.y}) to (${cameraBounds.right}, ${cameraBounds.bottom})`);
+    const inView = headSprite.x >= cameraBounds.x && headSprite.x <= cameraBounds.right &&
+                   headSprite.y >= cameraBounds.y && headSprite.y <= cameraBounds.bottom;
+    console.log(`  - Sprite in camera view: ${inView}`);
     
     return {
       id: playerData.id,
-      name: playerData.name,
+      name: displayName,
       headSprite,
       bodySprites: [],
       nameText
@@ -781,5 +875,59 @@ export class MultiplayerGameScene extends Phaser.Scene {
     debugDisplay += this.debugLog.join('\n');
     
     this.debugText.setText(debugDisplay);
+  }
+  
+  private renderLocalPlayer(playerData: any) {
+    // Create or update local player visuals (temporary for debugging)
+    if (!this.localPlayerHead) {
+      console.log('🎨 Creating local player visual for the first time');
+      this.localPlayerHead = this.add.circle(
+        playerData.head.x,
+        playerData.head.y,
+        GAME_CONSTANTS.SNAKE_SEGMENT_SIZE,
+        playerData.color || 0x00ff00
+      );
+      this.localPlayerHead.setDepth(10);
+      this.localPlayerHead.setStrokeStyle(3, 0xffffff, 1);
+      
+      this.localPlayerName = this.add.text(
+        playerData.head.x,
+        playerData.head.y - 30,
+        playerData.name + ' (YOU)',
+        {
+          fontSize: '14px',
+          fontFamily: GameConfig.UI_FONT_FAMILY,
+          color: '#ffff00',
+          stroke: '#000000',
+          strokeThickness: 2
+        }
+      ).setOrigin(0.5).setDepth(11);
+    } else {
+      // Update position
+      this.localPlayerHead.setPosition(playerData.head.x, playerData.head.y);
+      this.localPlayerName?.setPosition(playerData.head.x, playerData.head.y - 30);
+    }
+    
+    // Update body segments
+    while (this.localPlayerBody.length > playerData.segments.length - 1) {
+      const sprite = this.localPlayerBody.pop();
+      sprite?.destroy();
+    }
+    
+    while (this.localPlayerBody.length < playerData.segments.length - 1) {
+      const sprite = this.add.circle(0, 0, GAME_CONSTANTS.SNAKE_SEGMENT_SIZE, playerData.color || 0x00ff00);
+      sprite.setAlpha(0.8);
+      sprite.setDepth(9);
+      this.localPlayerBody.push(sprite);
+    }
+    
+    // Position body segments
+    for (let i = 1; i < playerData.segments.length; i++) {
+      const segment = playerData.segments[i];
+      const sprite = this.localPlayerBody[i - 1];
+      if (sprite) {
+        sprite.setPosition(segment.x, segment.y);
+      }
+    }
   }
 }
