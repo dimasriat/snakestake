@@ -1,22 +1,22 @@
-import React from 'react'
+import { ConnectButton } from '@rainbow-me/rainbowkit'
 import { GameCanvas } from './components/GameCanvas'
 import './App.css'
 
 function App() {
   return (
     <div className="app">
-      <header className="app-header">
-        <h1>Snake Stake</h1>
-        <p>Multiplayer Battle Royale Snake Game</p>
-      </header>
-      
       <main className="app-main">
-        <GameCanvas />
+        <div className="game-wrapper">
+          <header className="game-header">
+            <h1 className="game-title">Snake Stake</h1>
+            <p className="game-subtitle">Multiplayer Battle Royale Snake Game</p>
+            <div className="wallet-section">
+              <ConnectButton />
+            </div>
+          </header>
+          <GameCanvas />
+        </div>
       </main>
-      
-      <footer className="app-footer">
-        <p>🎮 Ready to connect your wallet and compete!</p>
-      </footer>
     </div>
   )
 }
