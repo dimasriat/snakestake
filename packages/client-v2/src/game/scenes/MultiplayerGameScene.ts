@@ -32,6 +32,14 @@ export class MultiplayerGameScene extends Phaser.Scene {
   private localPlayerBody: Phaser.GameObjects.Arc[] = [];
   private localPlayerName?: Phaser.GameObjects.Text;
   
+  // Game stats tracking
+  private gameStartTime: number = 0;
+  private gameEndTime: number = 0;
+  private maxScore: number = 0;
+  private maxLength: number = 0;
+  private finalRank: number = 0;
+  private totalPlayers: number = 0;
+  
   // Debug overlay
   private debugContainer!: Phaser.GameObjects.Container;
   private debugText!: Phaser.GameObjects.Text;
@@ -49,6 +57,11 @@ export class MultiplayerGameScene extends Phaser.Scene {
   private connectionErrorText?: Phaser.GameObjects.Text;
   private reconnectButton?: Phaser.GameObjects.Rectangle;
   private reconnectButtonText?: Phaser.GameObjects.Text;
+  
+  // Game Over Modal elements
+  private gameOverModal?: Phaser.GameObjects.Container;
+  private gameOverOverlay?: Phaser.GameObjects.Rectangle;
+  private gameOverEscapeHandler?: (event: KeyboardEvent) => void;
   
   // Input state
   private currentInput: PlayerInput = {
@@ -72,6 +85,33 @@ export class MultiplayerGameScene extends Phaser.Scene {
   create() {
     console.log('Creating multiplayer game scene');
     
+    // CRITICAL: Reset myPlayerId for new game
+    this.myPlayerId = null;
+    console.log('🔄 Reset myPlayerId to null for new game');
+    
+    // Clean up any existing local player visuals from previous game
+    if (this.localPlayerHead) {
+      console.log('🧹 Cleaning up existing local player head visual');
+      this.localPlayerHead.destroy();
+      this.localPlayerHead = undefined;
+    }
+    if (this.localPlayerName) {
+      console.log('🧹 Cleaning up existing local player name visual');
+      this.localPlayerName.destroy();
+      this.localPlayerName = undefined;
+    }
+    this.localPlayerBody.forEach(sprite => sprite.destroy());
+    this.localPlayerBody = [];
+    console.log('🧹 Cleaned up local player body segments');
+    
+    // Initialize game stats
+    this.gameStartTime = Date.now();
+    this.gameEndTime = 0;
+    this.maxScore = 0;
+    this.maxLength = 0;
+    this.finalRank = 0;
+    this.totalPlayers = 0;
+    
     // Set up world bounds
     this.physics.world.setBounds(0, 0, GAME_CONSTANTS.WORLD_WIDTH, GAME_CONSTANTS.WORLD_HEIGHT);
     this.cameras.main.setBounds(0, 0, GAME_CONSTANTS.WORLD_WIDTH, GAME_CONSTANTS.WORLD_HEIGHT);
@@ -94,17 +134,13 @@ export class MultiplayerGameScene extends Phaser.Scene {
     // Set up keyboard input
     this.cursors = this.input.keyboard!.createCursorKeys();
     
-    // M key to return to menu
-    this.input.keyboard?.on('keydown-M', () => {
-      console.log('🔑 M key pressed - returning to menu from game');
-      try {
-        this.networkManager.disconnect();
-        console.log('✅ NetworkManager disconnected from game scene');
-      } catch (error) {
-        console.warn('⚠️ Error disconnecting NetworkManager from game scene:', error);
-      }
-      console.log('🎬 Starting MenuScene from game');
-      this.scene.start('MenuScene');
+    // ESC key to quit game and return to menu
+    this.input.keyboard?.on('keydown-ESC', () => {
+      console.log('🔑 ESC key pressed - showing quit confirmation');
+      this.showGameOverModal('quit', {
+        reason: 'Quit Game',
+        showStats: true
+      });
     });
     
     // D key to toggle debug overlay
@@ -140,19 +176,28 @@ export class MultiplayerGameScene extends Phaser.Scene {
     this.networkManager.on('disconnected', (reason: string) => {
       console.log('❌ Game scene: Disconnected:', reason);
       this.connectionStatus.setText(`Disconnected: ${reason}`).setColor('#ff0000');
-      this.showConnectionError('Connection lost. Click to reconnect.', true);
+      this.showGameOverModal('disconnect', {
+        reason: 'Connection lost',
+        details: reason
+      });
     });
     
     this.networkManager.on('connectionError', (error: any) => {
       console.error('🚫 Game scene: Connection error:', error);
       this.connectionStatus.setText('Connection Failed').setColor('#ff0000');
-      this.showConnectionError(`Failed to connect: ${error.message}. Click to retry.`, true);
+      this.showGameOverModal('error', {
+        reason: 'Failed to connect to server',
+        details: error.message
+      });
     });
     
     this.networkManager.on('connectionTimeout', () => {
       console.error('⏰ Game scene: Connection timeout');
       this.connectionStatus.setText('Connection Timeout').setColor('#ff0000');
-      this.showConnectionError('Server is not responding. Click to retry.', true);
+      this.showGameOverModal('disconnect', {
+        reason: 'Server not responding',
+        details: 'Connection timeout'
+      });
     });
     
     this.networkManager.on('roomJoined', (data: any) => {
@@ -169,13 +214,21 @@ export class MultiplayerGameScene extends Phaser.Scene {
     this.networkManager.on('playerDied', (data: any) => {
       console.log('💀 Player died:', data.playerId);
       if (data.playerId === this.myPlayerId) {
-        this.showDeathScreen();
+        console.log('💀 Local player died, showing game over modal');
+        this.showGameOverModal('death', {
+          reason: 'You were eliminated!',
+          deathData: data
+        });
       }
     });
     
     this.networkManager.on('error', (message: string) => {
       console.error('⚠️ Network error:', message);
       this.connectionStatus.setText(`Error: ${message}`).setColor('#ff0000');
+      this.showGameOverModal('error', {
+        reason: 'Network error occurred',
+        details: message
+      });
     });
     
     this.networkManager.on('debugInfo', (data: any) => {
@@ -206,9 +259,17 @@ export class MultiplayerGameScene extends Phaser.Scene {
     });
     
     // CRITICAL: Set myPlayerId from yourId BEFORE processing players
-    if (gameState.yourId && !this.myPlayerId) {
-      this.myPlayerId = gameState.yourId;
-      console.log('🎯 Set myPlayerId from gameState.yourId:', this.myPlayerId);
+    if (gameState.yourId) {
+      if (!this.myPlayerId) {
+        this.myPlayerId = gameState.yourId;
+        console.log('🎯 FIRST TIME: Set myPlayerId from gameState.yourId:', this.myPlayerId);
+      } else if (this.myPlayerId !== gameState.yourId) {
+        console.log('⚠️ WARNING: myPlayerId mismatch! Current:', this.myPlayerId, 'Server says:', gameState.yourId);
+        this.myPlayerId = gameState.yourId;
+        console.log('🔄 Updated myPlayerId to match server:', this.myPlayerId);
+      }
+    } else {
+      console.log('❌ ERROR: No yourId in gameState! Cannot identify local player');
     }
     
     // Log player data details
@@ -247,6 +308,10 @@ export class MultiplayerGameScene extends Phaser.Scene {
         // Update score display
         this.scoreText.setText(`Score: ${myPlayer.score} | Length: ${myPlayer.segments.length}`);
         
+        // Track max stats
+        this.maxScore = Math.max(this.maxScore, myPlayer.score);
+        this.maxLength = Math.max(this.maxLength, myPlayer.segments.length);
+        
         // Store myPlayerId if not set
         if (!this.myPlayerId) {
           this.myPlayerId = gameState.yourId;
@@ -254,6 +319,11 @@ export class MultiplayerGameScene extends Phaser.Scene {
         }
         
         // Create a visual indicator for the local player (temporary debug)
+        console.log('🎨 About to render local player:', { 
+          playerId: gameState.yourId, 
+          playerName: myPlayer.name,
+          hasExistingVisual: !!this.localPlayerHead 
+        });
         this.renderLocalPlayer(myPlayer);
       } else {
         console.log('⚠️ myPlayer not found or not alive:', { yourId: gameState.yourId, found: !!myPlayer, alive: myPlayer?.isAlive });
@@ -540,11 +610,26 @@ export class MultiplayerGameScene extends Phaser.Scene {
   
   private updateLeaderboard(leaderboard: any[]) {
     let leaderboardText = 'Leaderboard:\n';
+    this.totalPlayers = leaderboard.length;
+    
     leaderboard.slice(0, 5).forEach((entry, index) => {
       const isMe = entry.id === this.myPlayerId;
       const prefix = isMe ? '> ' : '  ';
       leaderboardText += `${prefix}${index + 1}. ${entry.name}: ${entry.score}\n`;
+      
+      // Track our rank
+      if (isMe) {
+        this.finalRank = index + 1;
+      }
     });
+    
+    // If we're not in top 5, find our rank in the full leaderboard
+    if (this.finalRank === 0) {
+      const myEntry = leaderboard.find(entry => entry.id === this.myPlayerId);
+      if (myEntry) {
+        this.finalRank = leaderboard.indexOf(myEntry) + 1;
+      }
+    }
     
     this.leaderboardText.setText(leaderboardText);
   }
@@ -604,7 +689,7 @@ export class MultiplayerGameScene extends Phaser.Scene {
     this.add.text(
       GameConfig.VIEWPORT_WIDTH / 2,
       GameConfig.VIEWPORT_HEIGHT - 20,
-      'Arrow Keys: Turn | Space: Boost | M: Menu | D: Debug',
+      'Arrow Keys: Turn | Space: Boost | Esc: Quit | D: Debug',
       {
         fontSize: '16px',
         fontFamily: GameConfig.UI_FONT_FAMILY,
@@ -616,38 +701,6 @@ export class MultiplayerGameScene extends Phaser.Scene {
     this.createDebugOverlay();
   }
   
-  private showDeathScreen() {
-    // Simple death screen - can be enhanced later
-    const overlay = this.add.rectangle(
-      GameConfig.VIEWPORT_WIDTH / 2,
-      GameConfig.VIEWPORT_HEIGHT / 2,
-      GameConfig.VIEWPORT_WIDTH,
-      GameConfig.VIEWPORT_HEIGHT,
-      0x000000,
-      0.8
-    ).setScrollFactor(0);
-    
-    const deathText = this.add.text(
-      GameConfig.VIEWPORT_WIDTH / 2,
-      GameConfig.VIEWPORT_HEIGHT / 2,
-      'You Died!\nPress R to Respawn',
-      {
-        fontSize: '32px',
-        fontFamily: GameConfig.UI_FONT_FAMILY,
-        color: '#ff0000',
-        align: 'center'
-      }
-    ).setOrigin(0.5).setScrollFactor(0);
-    
-    // Handle respawn
-    this.input.keyboard?.once('keydown-R', () => {
-      overlay.destroy();
-      deathText.destroy();
-      
-      // Return to menu (death respawn in room mode should be handled differently)
-      this.scene.start('MenuScene');
-    });
-  }
   
   private showConnectionError(message: string, showReconnectButton: boolean = false) {
     // Remove existing error UI
@@ -758,12 +811,23 @@ export class MultiplayerGameScene extends Phaser.Scene {
   }
   
   shutdown() {
+    console.log('🔄 MultiplayerGameScene shutting down - cleaning up all resources');
+    
     if (this.networkManager) {
       this.networkManager.disconnect();
     }
     
     // Clean up connection error UI
     this.hideConnectionError();
+    
+    // Clean up game over modal (this also cleans up DOM listeners)
+    this.hideGameOverModal();
+    
+    // Clean up any remaining DOM event listeners
+    if (this.gameOverEscapeHandler) {
+      document.removeEventListener('keydown', this.gameOverEscapeHandler);
+      this.gameOverEscapeHandler = undefined;
+    }
     
     // Clean up players
     this.players.forEach((player) => {
@@ -778,6 +842,18 @@ export class MultiplayerGameScene extends Phaser.Scene {
       food.sprite.destroy();
     });
     this.food.clear();
+    
+    // Clean up local player visuals
+    if (this.localPlayerHead) {
+      this.localPlayerHead.destroy();
+      this.localPlayerHead = undefined;
+    }
+    if (this.localPlayerName) {
+      this.localPlayerName.destroy();
+      this.localPlayerName = undefined;
+    }
+    this.localPlayerBody.forEach(sprite => sprite.destroy());
+    this.localPlayerBody = [];
   }
   
   private createDebugOverlay() {
@@ -877,10 +953,287 @@ export class MultiplayerGameScene extends Phaser.Scene {
     this.debugText.setText(debugDisplay);
   }
   
+  private showGameOverModal(reason: 'death' | 'quit' | 'disconnect' | 'error', options: any = {}) {
+    // Prevent multiple modals from being created
+    if (this.gameOverModal) {
+      console.log('⚠️ Game over modal already exists, ignoring duplicate call');
+      return;
+    }
+    
+    // Set end time for survival calculation
+    this.gameEndTime = Date.now();
+    const survivalTime = Math.floor((this.gameEndTime - this.gameStartTime) / 1000);
+    
+    console.log('🎮 Showing game over modal:', reason);
+    
+    // Remove any existing modal (safety check)
+    this.hideGameOverModal();
+    
+    // Create overlay
+    this.gameOverOverlay = this.add.rectangle(
+      GameConfig.VIEWPORT_WIDTH / 2,
+      GameConfig.VIEWPORT_HEIGHT / 2,
+      GameConfig.VIEWPORT_WIDTH,
+      GameConfig.VIEWPORT_HEIGHT,
+      0x000000,
+      0.85
+    ).setScrollFactor(0).setDepth(1000);
+    
+    // Create modal container
+    this.gameOverModal = this.add.container(
+      GameConfig.VIEWPORT_WIDTH / 2,
+      GameConfig.VIEWPORT_HEIGHT / 2
+    ).setScrollFactor(0).setDepth(1001);
+    
+    // Modal background
+    const modalBg = this.add.rectangle(0, 0, 400, 500, 0x1a1a1a, 1);
+    modalBg.setStrokeStyle(3, 0x333333, 1);
+    this.gameOverModal.add(modalBg);
+    
+    // Title and icon based on reason
+    let titleText = 'Game Over';
+    let titleColor = '#ff4444';
+    let icon = '💀';
+    
+    switch (reason) {
+      case 'death':
+        titleText = 'You Died!';
+        titleColor = '#ff4444';
+        icon = '💀';
+        break;
+      case 'quit':
+        titleText = 'Game Quit';
+        titleColor = '#ffaa44';
+        icon = '🚪';
+        break;
+      case 'disconnect':
+        titleText = 'Connection Lost';
+        titleColor = '#ff6666';
+        icon = '📡';
+        break;
+      case 'error':
+        titleText = 'Game Error';
+        titleColor = '#ff4444';
+        icon = '⚠️';
+        break;
+    }
+    
+    // Title
+    const title = this.add.text(0, -200, `${icon} ${titleText}`, {
+      fontSize: '32px',
+      fontFamily: GameConfig.UI_FONT_FAMILY,
+      color: titleColor,
+      fontStyle: 'bold'
+    }).setOrigin(0.5);
+    this.gameOverModal.add(title);
+    
+    // Stats section
+    const statsY = -100;
+    const lineHeight = 35;
+    
+    // Final Score
+    const scoreText = this.add.text(0, statsY, `Final Score: ${this.maxScore}`, {
+      fontSize: '20px',
+      fontFamily: GameConfig.UI_FONT_FAMILY,
+      color: '#ffffff'
+    }).setOrigin(0.5);
+    this.gameOverModal.add(scoreText);
+    
+    // Snake Length
+    const lengthText = this.add.text(0, statsY + lineHeight, `Max Length: ${this.maxLength}`, {
+      fontSize: '20px',
+      fontFamily: GameConfig.UI_FONT_FAMILY,
+      color: '#ffffff'
+    }).setOrigin(0.5);
+    this.gameOverModal.add(lengthText);
+    
+    // Survival Time
+    const minutes = Math.floor(survivalTime / 60);
+    const seconds = survivalTime % 60;
+    const timeString = minutes > 0 ? `${minutes}m ${seconds}s` : `${seconds}s`;
+    const timeText = this.add.text(0, statsY + lineHeight * 2, `Survival Time: ${timeString}`, {
+      fontSize: '20px',
+      fontFamily: GameConfig.UI_FONT_FAMILY,
+      color: '#ffffff'
+    }).setOrigin(0.5);
+    this.gameOverModal.add(timeText);
+    
+    // Rank (if available)
+    if (this.finalRank > 0 && this.totalPlayers > 1) {
+      const rankText = this.add.text(0, statsY + lineHeight * 3, `Final Rank: #${this.finalRank} / ${this.totalPlayers}`, {
+        fontSize: '20px',
+        fontFamily: GameConfig.UI_FONT_FAMILY,
+        color: '#ffdd44'
+      }).setOrigin(0.5);
+      this.gameOverModal.add(rankText);
+    }
+    
+    // Back to Menu button - positioned in world space for reliable clicking
+    const buttonX = GameConfig.VIEWPORT_WIDTH / 2;
+    const buttonY = GameConfig.VIEWPORT_HEIGHT / 2 + 150;
+    
+    const buttonBg = this.add.rectangle(buttonX, buttonY, 200, 50, 0x4a90e2, 1);
+    buttonBg.setStrokeStyle(3, 0x6bb6ff, 1); // Thicker stroke for visibility
+    buttonBg.setScrollFactor(0).setDepth(1002); // Higher depth than modal
+    
+    // Add unique identifier for debugging
+    const buttonId = `gameOverButton_${Date.now()}`;
+    (buttonBg as any).buttonId = buttonId;
+    
+    console.log(`🔘 Creating button "${buttonId}" at (${buttonX}, ${buttonY}) with depth ${buttonBg.depth}`);
+    
+    buttonBg.setInteractive({ useHandCursor: true });
+    
+    console.log(`🔘 Button made interactive: ${buttonBg.input !== null}`);
+    console.log(`🔘 Button interactive area: ${buttonBg.input?.hitArea?.width}x${buttonBg.input?.hitArea?.height}`);
+    console.log(`🔘 Button cursor enabled: ${(buttonBg.input as any)?.cursor === 'pointer'}`);
+    
+    // Test immediate click - add a temporary visual indicator
+    const indicator = this.add.circle(buttonX + 110, buttonY - 30, 8, 0x00ff00, 1);
+    indicator.setScrollFactor(0).setDepth(1010);
+    setTimeout(() => {
+      if (indicator && indicator.scene) {
+        indicator.destroy();
+      }
+    }, 2000); // Remove green dot after 2 seconds
+    
+    const buttonText = this.add.text(buttonX, buttonY, 'Back to Menu', {
+      fontSize: '20px',
+      fontFamily: GameConfig.UI_FONT_FAMILY,
+      color: '#ffffff',
+      fontStyle: 'bold'
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(1003); // Highest depth
+    
+    // Store button references for cleanup
+    (this.gameOverModal as any).buttonBg = buttonBg;
+    (this.gameOverModal as any).buttonText = buttonText;
+    
+    // Button interactions with debug logging
+    buttonBg.on('pointerover', () => {
+      console.log(`🔘 Button "${buttonId}" hover - pointerover event fired`);
+      buttonBg.setFillStyle(0x5ba0f2);
+      buttonBg.setScale(1.05);
+      buttonText.setScale(1.05);
+    });
+    
+    buttonBg.on('pointerout', () => {
+      console.log(`🔘 Button "${buttonId}" unhover - pointerout event fired`);
+      buttonBg.setFillStyle(0x4a90e2);
+      buttonBg.setScale(1);
+      buttonText.setScale(1);
+    });
+    
+    buttonBg.on('pointerdown', () => {
+      console.log(`🔘 Button "${buttonId}" clicked - pointerdown event fired`);
+      console.log('🏠 Returning to menu from game over modal');
+      this.returnToMenu();
+    });
+    
+    // Also add click event as backup
+    buttonBg.on('pointerup', () => {
+      console.log(`🔘 Button "${buttonId}" release - pointerup event fired`);
+    });
+    
+    // Animate modal entrance
+    this.gameOverModal.setScale(0.8);
+    this.gameOverModal.setAlpha(0);
+    
+    this.tweens.add({
+      targets: this.gameOverModal,
+      scale: 1,
+      alpha: 1,
+      duration: 300,
+      ease: 'Back.easeOut'
+    });
+    
+    // Also allow ESC or Enter to return to menu
+    // Clean up any existing handler first
+    if (this.gameOverEscapeHandler) {
+      document.removeEventListener('keydown', this.gameOverEscapeHandler);
+    }
+    
+    this.gameOverEscapeHandler = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' || event.key === 'Enter') {
+        console.log('🔑 Keyboard shortcut triggered:', event.key);
+        if (this.gameOverEscapeHandler) {
+          document.removeEventListener('keydown', this.gameOverEscapeHandler);
+          this.gameOverEscapeHandler = undefined;
+        }
+        this.returnToMenu();
+      }
+    };
+    document.addEventListener('keydown', this.gameOverEscapeHandler);
+  }
+  
+  private hideGameOverModal() {
+    console.log('🧹 Cleaning up game over modal');
+    
+    // Clean up DOM event listener first
+    if (this.gameOverEscapeHandler) {
+      console.log('🧹 Removing keyboard event listener');
+      document.removeEventListener('keydown', this.gameOverEscapeHandler);
+      this.gameOverEscapeHandler = undefined;
+    }
+    
+    if (this.gameOverModal) {
+      // Clean up button elements that are outside the container
+      const buttonBg = (this.gameOverModal as any).buttonBg;
+      const buttonText = (this.gameOverModal as any).buttonText;
+      
+      if (buttonBg) {
+        console.log('🧹 Cleaning up button background');
+        // Remove all event listeners before destroying
+        buttonBg.removeAllListeners();
+        buttonBg.destroy();
+      }
+      if (buttonText) {
+        console.log('🧹 Cleaning up button text');
+        buttonText.destroy();
+      }
+      
+      this.gameOverModal.destroy();
+      this.gameOverModal = undefined;
+    }
+    if (this.gameOverOverlay) {
+      this.gameOverOverlay.destroy();
+      this.gameOverOverlay = undefined;
+    }
+  }
+  
+  private returnToMenu() {
+    console.log('🔌 Disconnecting and returning to menu');
+    
+    // Clean up modal
+    this.hideGameOverModal();
+    
+    // Disconnect from server
+    try {
+      this.networkManager.disconnect();
+      console.log('✅ NetworkManager disconnected successfully');
+    } catch (error) {
+      console.warn('⚠️ Error disconnecting NetworkManager:', error);
+    }
+    
+    // Return to menu
+    this.scene.start('MenuScene');
+  }
+  
   private renderLocalPlayer(playerData: any) {
     // Create or update local player visuals (temporary for debugging)
+    console.log('🎨 renderLocalPlayer called with:', {
+      playerId: playerData.id,
+      playerName: playerData.name,
+      headPosition: `(${playerData.head.x}, ${playerData.head.y})`,
+      color: playerData.color,
+      hasExistingHead: !!this.localPlayerHead,
+      hasExistingName: !!this.localPlayerName
+    });
+    
     if (!this.localPlayerHead) {
       console.log('🎨 Creating local player visual for the first time');
+      const displayName = playerData.name + ' (YOU)';
+      console.log('🏷️ Local player display name will be:', displayName);
+      
       this.localPlayerHead = this.add.circle(
         playerData.head.x,
         playerData.head.y,
@@ -893,7 +1246,7 @@ export class MultiplayerGameScene extends Phaser.Scene {
       this.localPlayerName = this.add.text(
         playerData.head.x,
         playerData.head.y - 30,
-        playerData.name + ' (YOU)',
+        displayName,
         {
           fontSize: '14px',
           fontFamily: GameConfig.UI_FONT_FAMILY,
@@ -902,10 +1255,24 @@ export class MultiplayerGameScene extends Phaser.Scene {
           strokeThickness: 2
         }
       ).setOrigin(0.5).setDepth(11);
+      
+      console.log('✅ Created local player visuals:', {
+        headVisible: this.localPlayerHead.visible,
+        nameVisible: this.localPlayerName.visible,
+        nameText: this.localPlayerName.text
+      });
     } else {
+      console.log('🔄 Updating existing local player visual position');
       // Update position
       this.localPlayerHead.setPosition(playerData.head.x, playerData.head.y);
       this.localPlayerName?.setPosition(playerData.head.x, playerData.head.y - 30);
+      
+      // Ensure name text is correct (in case it got reset)
+      const expectedName = playerData.name + ' (YOU)';
+      if (this.localPlayerName && this.localPlayerName.text !== expectedName) {
+        console.log('🏷️ Correcting local player name from', this.localPlayerName.text, 'to', expectedName);
+        this.localPlayerName.setText(expectedName);
+      }
     }
     
     // Update body segments
