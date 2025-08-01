@@ -316,18 +316,24 @@ export class RoomSelectionScene extends Phaser.Scene {
         networkManager: this.networkManager 
       });
     });
+    
+    this.networkManager.on('error', (message: string) => {
+      console.error('❌ Network error:', message);
+      this.statusText.setText(message).setColor('#ff0000');
+    });
   }
   
-  private createRoom() {
+  private async createRoom() {
     console.log('🏠 Creating room with wallet connection');
-    this.networkManager.createRoom();
+    this.statusText.setText('Please sign message to verify wallet...').setColor('#ffff00');
+    await this.networkManager.createRoom();
   }
   
-  private joinRoom() {
+  private async joinRoom() {
     if (this.roomCodeInput.length === 4) {
       console.log('🚪 Joining room:', this.roomCodeInput);
-      this.statusText.setText('Joining room...').setColor('#ffff00');
-      this.networkManager.joinRoom(this.roomCodeInput);
+      this.statusText.setText('Please sign message to verify wallet...').setColor('#ffff00');
+      await this.networkManager.joinRoom(this.roomCodeInput);
     }
   }
   

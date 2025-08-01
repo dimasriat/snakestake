@@ -1,6 +1,7 @@
 import { io, Socket } from 'socket.io-client';
 import type { ClientToServerEvents, ServerToClientEvents, GameStateUpdate, PlayerInput } from '@snakestake/shared';
 import { getWalletState } from '../../hooks/useGameWallet';
+import { requestSignatureForAddress } from '../../hooks/useSignatureManager';
 
 export class NetworkManager {
   private socket: Socket<ServerToClientEvents, ClientToServerEvents>;
@@ -136,7 +137,7 @@ export class NetworkManager {
     }
   }
   
-  createRoom() {
+  async createRoom() {
     const walletState = getWalletState();
     if (!walletState.address) {
       console.error('❌ Cannot create room: wallet not connected');
@@ -145,16 +146,38 @@ export class NetworkManager {
     }
     
     console.log('🏠 Creating room for wallet:', walletState.shortAddress);
-    if (this.connected) {
-      console.log('📤 Sending create room request immediately');
-      this.socket.emit('createRoom', { walletAddress: walletState.address });
-    } else {
-      console.log('⏳ Connection not ready, queuing create room request');
-      this.pendingRoomOperation = { type: 'create', data: { walletAddress: walletState.address } };
+    
+    // Request signature
+    try {
+      const signatureData = await requestSignatureForAddress(walletState.address);
+      if (!signatureData) {
+        console.error('❌ Signature request failed or was rejected');
+        this.emit('error', 'Please sign the message to verify your wallet');
+        return;
+      }
+      
+      const roomData = {
+        walletAddress: walletState.address,
+        signature: signatureData.signature,
+        message: signatureData.message,
+        nonce: signatureData.nonce,
+        timestamp: signatureData.timestamp
+      };
+      
+      if (this.connected) {
+        console.log('📤 Sending create room request with signature');
+        this.socket.emit('createRoom', roomData);
+      } else {
+        console.log('⏳ Connection not ready, queuing create room request');
+        this.pendingRoomOperation = { type: 'create', data: roomData };
+      }
+    } catch (error) {
+      console.error('❌ Error requesting signature:', error);
+      this.emit('error', 'Failed to request signature');
     }
   }
   
-  joinRoom(roomCode: string) {
+  async joinRoom(roomCode: string) {
     const walletState = getWalletState();
     if (!walletState.address) {
       console.error('❌ Cannot join room: wallet not connected');
@@ -163,12 +186,35 @@ export class NetworkManager {
     }
     
     console.log('🚪 Joining room:', roomCode, 'as wallet:', walletState.shortAddress);
-    if (this.connected) {
-      console.log('📤 Sending join room request immediately');
-      this.socket.emit('joinRoom', { roomCode, walletAddress: walletState.address });
-    } else {
-      console.log('⏳ Connection not ready, queuing join room request');
-      this.pendingRoomOperation = { type: 'join', data: { roomCode, walletAddress: walletState.address } };
+    
+    // Request signature
+    try {
+      const signatureData = await requestSignatureForAddress(walletState.address);
+      if (!signatureData) {
+        console.error('❌ Signature request failed or was rejected');
+        this.emit('error', 'Please sign the message to verify your wallet');
+        return;
+      }
+      
+      const roomData = {
+        roomCode,
+        walletAddress: walletState.address,
+        signature: signatureData.signature,
+        message: signatureData.message,
+        nonce: signatureData.nonce,
+        timestamp: signatureData.timestamp
+      };
+      
+      if (this.connected) {
+        console.log('📤 Sending join room request with signature');
+        this.socket.emit('joinRoom', roomData);
+      } else {
+        console.log('⏳ Connection not ready, queuing join room request');
+        this.pendingRoomOperation = { type: 'join', data: roomData };
+      }
+    } catch (error) {
+      console.error('❌ Error requesting signature:', error);
+      this.emit('error', 'Failed to request signature');
     }
   }
   

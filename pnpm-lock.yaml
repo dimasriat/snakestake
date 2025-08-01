@@ -127,6 +127,9 @@ importers:
       socket.io:
         specifier: ^4.7.2
         version: 4.8.1(bufferutil@4.0.9)(utf-8-validate@5.0.10)
+      viem:
+        specifier: ^2.33.2
+        version: 2.33.2(bufferutil@4.0.9)(typescript@5.8.3)(utf-8-validate@5.0.10)(zod@3.22.4)
     devDependencies:
       '@types/express':
         specifier: ^4.17.21

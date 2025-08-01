@@ -2,8 +2,8 @@ import { PlayerState, FoodItem, PlayerInput, LeaderboardEntry, Position } from '
 
 // Client to Server messages
 export interface ClientToServerEvents {
-  createRoom: (data: { walletAddress: string }) => void;
-  joinRoom: (data: { roomCode: string; walletAddress: string }) => void;
+  createRoom: (data: { walletAddress: string; signature: string; message: string; nonce: string; timestamp: number }) => void;
+  joinRoom: (data: { roomCode: string; walletAddress: string; signature: string; message: string; nonce: string; timestamp: number }) => void;
   startGame: () => void;
   input: (data: PlayerInput) => void;
   ping: (timestamp: number) => void;

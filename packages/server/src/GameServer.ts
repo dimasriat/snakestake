@@ -2,14 +2,17 @@ import { Server, Socket } from 'socket.io';
 import { ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData, PlayerInput } from '@snakestake/shared';
 import { GameRoom } from './GameRoom.js';
 import { GAME_CONSTANTS } from '@snakestake/shared';
+import { SignatureVerifier } from './services/SignatureVerifier.js';
 
 export class GameServer {
   private io: Server<ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData>;
   private rooms: Map<string, GameRoom> = new Map();
   private playerToRoom: Map<string, string> = new Map();
+  private signatureVerifier: SignatureVerifier;
   
   constructor(io: Server<ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData>) {
     this.io = io;
+    this.signatureVerifier = new SignatureVerifier();
     this.setupSocketHandlers();
   }
   
@@ -29,7 +32,22 @@ export class GameServer {
     this.io.on('connection', (socket: Socket<ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData>) => {
       console.log(`Player connected: ${socket.id}`);
       
-      socket.on('createRoom', (data) => {
+      socket.on('createRoom', async (data) => {
+        // Verify signature first
+        const verification = await this.signatureVerifier.verifySignature(
+          data.walletAddress,
+          data.signature,
+          data.message,
+          data.nonce,
+          data.timestamp
+        );
+        
+        if (!verification.valid) {
+          socket.emit('error', `Invalid signature: ${verification.error || 'Unknown error'}`);
+          console.log(`❌ Invalid signature from ${data.walletAddress}: ${verification.error}`);
+          return;
+        }
+        
         const roomCode = this.generateRoomCode();
         const room = new GameRoom(roomCode, this.io);
         this.rooms.set(roomCode, room);
@@ -61,10 +79,25 @@ export class GameServer {
           isCreator: true
         });
         
-        console.log(`Wallet ${displayName} (${playerId}) created room ${roomCode}`);
+        console.log(`✅ Verified wallet ${displayName} (${playerId}) created room ${roomCode}`);
       });
       
-      socket.on('joinRoom', (data) => {
+      socket.on('joinRoom', async (data) => {
+        // Verify signature first
+        const verification = await this.signatureVerifier.verifySignature(
+          data.walletAddress,
+          data.signature,
+          data.message,
+          data.nonce,
+          data.timestamp
+        );
+        
+        if (!verification.valid) {
+          socket.emit('error', `Invalid signature: ${verification.error || 'Unknown error'}`);
+          console.log(`❌ Invalid signature from ${data.walletAddress}: ${verification.error}`);
+          return;
+        }
+        
         const room = this.rooms.get(data.roomCode);
         
         if (!room) {
@@ -99,7 +132,7 @@ export class GameServer {
           isCreator: false
         });
         
-        console.log(`Wallet ${displayName} (${playerId}) joined room ${data.roomCode}`);
+        console.log(`✅ Verified wallet ${displayName} (${playerId}) joined room ${data.roomCode}`);
       });
       
       socket.on('startGame', () => {
