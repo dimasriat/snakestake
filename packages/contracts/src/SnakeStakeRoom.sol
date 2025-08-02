@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.19;
 
+import "./interfaces/IERC20.sol";
+
 contract SnakeStakeRoom {
     // Room configuration
     address public factory;
     string public roomId;
     uint256 public entryFee;
+    IERC20 public token;
     
     // Players
     address[] public players;
@@ -31,15 +34,21 @@ contract SnakeStakeRoom {
         _;
     }
     
-    constructor(string memory _roomId, uint256 _entryFee) {
+    constructor(string memory _roomId, uint256 _entryFee, address _token) {
         factory = msg.sender;
         roomId = _roomId;
         entryFee = _entryFee;
+        token = IERC20(_token);
     }
     
-    function joinGame() external payable gameNotEnded {
-        require(msg.value == entryFee, "Incorrect entry fee");
+    function joinGame() external gameNotEnded {
         require(!hasJoined[msg.sender], "Already joined");
+        
+        // Transfer tokens from player to this contract
+        require(
+            token.transferFrom(msg.sender, address(this), entryFee),
+            "Token transfer failed"
+        );
         
         hasJoined[msg.sender] = true;
         players.push(msg.sender);
@@ -53,7 +62,7 @@ contract SnakeStakeRoom {
         gameEnded = true;
         winner = _winner;
         
-        uint256 prize = address(this).balance;
+        uint256 prize = token.balanceOf(address(this));
         emit GameEnded(_winner, prize);
     }
     
@@ -63,10 +72,9 @@ contract SnakeStakeRoom {
         require(!hasClaimed[msg.sender], "Already claimed");
         
         hasClaimed[msg.sender] = true;
-        uint256 prize = address(this).balance;
+        uint256 prize = token.balanceOf(address(this));
         
-        (bool success, ) = msg.sender.call{value: prize}("");
-        require(success, "Transfer failed");
+        require(token.transfer(msg.sender, prize), "Token transfer failed");
         
         emit PrizeClaimed(msg.sender, prize);
     }
@@ -80,6 +88,6 @@ contract SnakeStakeRoom {
     }
     
     function potSize() external view returns (uint256) {
-        return address(this).balance;
+        return token.balanceOf(address(this));
     }
 }

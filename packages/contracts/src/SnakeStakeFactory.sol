@@ -5,10 +5,12 @@ import "./SnakeStakeRoom.sol";
 
 contract SnakeStakeFactory {
     address public owner;
+    address public stakingToken;
     mapping(string => address) public rooms;
     address[] public allRooms;
     
     event RoomCreated(string indexed roomId, address indexed room, uint256 entryFee);
+    event StakingTokenSet(address indexed token);
     
     modifier onlyOwner() {
         require(msg.sender == owner, "Only owner");
@@ -19,14 +21,21 @@ contract SnakeStakeFactory {
         owner = msg.sender;
     }
     
+    function setStakingToken(address _token) external onlyOwner {
+        require(_token != address(0), "Invalid token address");
+        stakingToken = _token;
+        emit StakingTokenSet(_token);
+    }
+    
     function createRoom(
         string memory roomId,
         uint256 entryFee
     ) external returns (address) {
+        require(stakingToken != address(0), "Staking token not set");
         require(rooms[roomId] == address(0), "Room already exists");
         require(entryFee > 0, "Entry fee must be > 0");
         
-        SnakeStakeRoom room = new SnakeStakeRoom(roomId, entryFee);
+        SnakeStakeRoom room = new SnakeStakeRoom(roomId, entryFee, stakingToken);
         
         rooms[roomId] = address(room);
         allRooms.push(address(room));

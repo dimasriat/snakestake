@@ -3,58 +3,82 @@ pragma solidity ^0.8.19;
 
 import "forge-std/Test.sol";
 import "../src/SnakeStakeRoom.sol";
+import "../src/mocks/MockERC20.sol";
 
 contract SnakeStakeRoomTest is Test {
     SnakeStakeRoom public room;
+    MockERC20 public token;
     address public factory = address(this);
     address public player1 = address(0x1);
     address public player2 = address(0x2);
     address public player3 = address(0x3);
-    uint256 public entryFee = 0.001 ether;
+    uint256 public entryFee = 100 * 10**18; // 100 tokens
     
     function setUp() public {
-        room = new SnakeStakeRoom("test-room", entryFee);
+        // Deploy mock token
+        token = new MockERC20("Snake Token", "SNAKE", 18);
         
-        // Fund test accounts
-        vm.deal(player1, 1 ether);
-        vm.deal(player2, 1 ether);
-        vm.deal(player3, 1 ether);
+        // Deploy room
+        room = new SnakeStakeRoom("test-room", entryFee, address(token));
+        
+        // Mint tokens to test accounts
+        token.mint(player1, 1000 * 10**18);
+        token.mint(player2, 1000 * 10**18);
+        token.mint(player3, 1000 * 10**18);
+        
+        // Approve token spending for all players
+        vm.prank(player1);
+        token.approve(address(room), type(uint256).max);
+        
+        vm.prank(player2);
+        token.approve(address(room), type(uint256).max);
+        
+        vm.prank(player3);
+        token.approve(address(room), type(uint256).max);
     }
     
     function testJoinGame() public {
+        // Check initial balances
+        uint256 balanceBefore = token.balanceOf(player1);
+        
         // Player 1 joins
         vm.prank(player1);
-        room.joinGame{value: entryFee}();
+        room.joinGame();
         
         assertTrue(room.hasJoined(player1));
         assertEq(room.playerCount(), 1);
         assertEq(room.potSize(), entryFee);
+        assertEq(token.balanceOf(player1), balanceBefore - entryFee);
     }
     
-    function testCannotJoinWithWrongFee() public {
-        vm.prank(player1);
-        vm.expectRevert("Incorrect entry fee");
-        room.joinGame{value: 0.002 ether}();
+    function testCannotJoinWithoutTokenApproval() public {
+        // Create a new player without approval
+        address player4 = address(0x4);
+        token.mint(player4, 1000 * 10**18);
+        
+        vm.prank(player4);
+        vm.expectRevert("Insufficient allowance");
+        room.joinGame();
     }
     
     function testCannotJoinTwice() public {
         vm.prank(player1);
-        room.joinGame{value: entryFee}();
+        room.joinGame();
         
         vm.prank(player1);
         vm.expectRevert("Already joined");
-        room.joinGame{value: entryFee}();
+        room.joinGame();
     }
     
     function testMultiplePlayersCanJoin() public {
         vm.prank(player1);
-        room.joinGame{value: entryFee}();
+        room.joinGame();
         
         vm.prank(player2);
-        room.joinGame{value: entryFee}();
+        room.joinGame();
         
         vm.prank(player3);
-        room.joinGame{value: entryFee}();
+        room.joinGame();
         
         assertEq(room.playerCount(), 3);
         assertEq(room.potSize(), entryFee * 3);
@@ -62,7 +86,7 @@ contract SnakeStakeRoomTest is Test {
     
     function testOnlyFactoryCanEndGame() public {
         vm.prank(player1);
-        room.joinGame{value: entryFee}();
+        room.joinGame();
         
         vm.prank(player1);
         vm.expectRevert("Only factory can call");
@@ -72,9 +96,9 @@ contract SnakeStakeRoomTest is Test {
     function testEndGameWithValidWinner() public {
         // Players join
         vm.prank(player1);
-        room.joinGame{value: entryFee}();
+        room.joinGame();
         vm.prank(player2);
-        room.joinGame{value: entryFee}();
+        room.joinGame();
         
         // Factory ends game
         room.endGame(player1);
@@ -85,7 +109,7 @@ contract SnakeStakeRoomTest is Test {
     
     function testCannotEndGameWithNonPlayer() public {
         vm.prank(player1);
-        room.joinGame{value: entryFee}();
+        room.joinGame();
         
         vm.expectRevert("Winner must be a player");
         room.endGame(player3); // player3 didn't join
@@ -94,9 +118,9 @@ contract SnakeStakeRoomTest is Test {
     function testWinnerCanClaimPrize() public {
         // Setup game
         vm.prank(player1);
-        room.joinGame{value: entryFee}();
+        room.joinGame();
         vm.prank(player2);
-        room.joinGame{value: entryFee}();
+        room.joinGame();
         
         uint256 expectedPrize = entryFee * 2;
         
@@ -104,23 +128,23 @@ contract SnakeStakeRoomTest is Test {
         room.endGame(player1);
         
         // Check winner balance before claim
-        uint256 balanceBefore = player1.balance;
+        uint256 balanceBefore = token.balanceOf(player1);
         
         // Winner claims
         vm.prank(player1);
         room.claimPrize();
         
         // Check winner received prize
-        assertEq(player1.balance, balanceBefore + expectedPrize);
+        assertEq(token.balanceOf(player1), balanceBefore + expectedPrize);
         assertTrue(room.hasClaimed(player1));
         assertEq(room.potSize(), 0);
     }
     
     function testOnlyWinnerCanClaim() public {
         vm.prank(player1);
-        room.joinGame{value: entryFee}();
+        room.joinGame();
         vm.prank(player2);
-        room.joinGame{value: entryFee}();
+        room.joinGame();
         
         room.endGame(player1);
         
@@ -132,7 +156,7 @@ contract SnakeStakeRoomTest is Test {
     
     function testCannotClaimTwice() public {
         vm.prank(player1);
-        room.joinGame{value: entryFee}();
+        room.joinGame();
         
         room.endGame(player1);
         
@@ -146,12 +170,12 @@ contract SnakeStakeRoomTest is Test {
     
     function testCannotJoinAfterGameEnded() public {
         vm.prank(player1);
-        room.joinGame{value: entryFee}();
+        room.joinGame();
         
         room.endGame(player1);
         
         vm.prank(player2);
         vm.expectRevert("Game already ended");
-        room.joinGame{value: entryFee}();
+        room.joinGame();
     }
 }

@@ -1,19 +1,42 @@
-## Foundry
+# SnakeStake Smart Contracts
 
-**Foundry is a blazing fast, portable and modular toolkit for Ethereum application development written in Rust.**
+Smart contracts for the SnakeStake multiplayer game on Etherlink. Players stake ERC20 tokens to join games, and the winner takes all.
 
-Foundry consists of:
+## Architecture
 
--   **Forge**: Ethereum testing framework (like Truffle, Hardhat and DappTools).
--   **Cast**: Swiss army knife for interacting with EVM smart contracts, sending transactions and getting chain data.
--   **Anvil**: Local Ethereum node, akin to Ganache, Hardhat Network.
--   **Chisel**: Fast, utilitarian, and verbose solidity REPL.
+- **SnakeStakeFactory**: Factory contract that deploys room contracts and manages the staking token
+- **SnakeStakeRoom**: Individual game escrow contracts that hold player stakes
+- **ERC20 Token**: The staking token used for all games (set by factory owner)
 
-## Documentation
+## Key Features
 
-https://book.getfoundry.sh/
+- One room = one escrow contract
+- ERC20 token-based entry fees (not ETH)
+- Factory owner controls which token is used for staking
+- Winner takes entire pot
+- Simple, hackathon-friendly implementation
+
+## Deployment
+
+1. Set your private key in `.env`:
+```
+PRIVATE_KEY=your_private_key_here
+```
+
+2. Deploy to Etherlink testnet:
+```shell
+$ forge script script/Deploy.s.sol --rpc-url https://node.ghostnet.etherlink.com --broadcast
+```
 
 ## Usage
+
+1. Factory owner sets the staking token address
+2. Anyone can create a room with a specified entry fee
+3. Players approve token spending and join the room
+4. Backend monitors game and calls `endGame()` with the winner
+5. Winner claims the entire pot
+
+## Development
 
 ### Build
 
@@ -27,40 +50,14 @@ $ forge build
 $ forge test
 ```
 
-### Format
+### Test with verbosity
 
 ```shell
-$ forge fmt
+$ forge test -vvv
 ```
 
-### Gas Snapshots
-
-```shell
-$ forge snapshot
-```
-
-### Anvil
+### Local development
 
 ```shell
 $ anvil
-```
-
-### Deploy
-
-```shell
-$ forge script script/Counter.s.sol:CounterScript --rpc-url <your_rpc_url> --private-key <your_private_key>
-```
-
-### Cast
-
-```shell
-$ cast <subcommand>
-```
-
-### Help
-
-```shell
-$ forge --help
-$ anvil --help
-$ cast --help
 ```

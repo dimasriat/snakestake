@@ -4,26 +4,53 @@ pragma solidity ^0.8.19;
 import "forge-std/Test.sol";
 import "../src/SnakeStakeFactory.sol";
 import "../src/SnakeStakeRoom.sol";
+import "../src/mocks/MockERC20.sol";
 
 contract SnakeStakeFactoryTest is Test {
     SnakeStakeFactory public factory;
+    MockERC20 public token;
     address public owner = address(this);
     address public player1 = address(0x1);
     address public player2 = address(0x2);
-    uint256 public entryFee = 0.001 ether;
+    uint256 public entryFee = 100 * 10**18; // 100 tokens
     
     event RoomCreated(string indexed roomId, address indexed room, uint256 entryFee);
+    event StakingTokenSet(address indexed token);
     
     function setUp() public {
         factory = new SnakeStakeFactory();
         
-        // Fund test accounts
-        vm.deal(player1, 1 ether);
-        vm.deal(player2, 1 ether);
+        // Deploy mock token
+        token = new MockERC20("Snake Token", "SNAKE", 18);
+        
+        // Set staking token
+        factory.setStakingToken(address(token));
+        
+        // Mint tokens to test accounts
+        token.mint(player1, 1000 * 10**18);
+        token.mint(player2, 1000 * 10**18);
     }
     
     function testOwner() public {
         assertEq(factory.owner(), owner);
+    }
+    
+    function testSetStakingToken() public {
+        assertEq(factory.stakingToken(), address(token));
+    }
+    
+    function testOnlyOwnerCanSetStakingToken() public {
+        vm.prank(player1);
+        vm.expectRevert("Only owner");
+        factory.setStakingToken(address(0x123));
+    }
+    
+    function testCannotCreateRoomWithoutStakingToken() public {
+        // Deploy new factory without setting token
+        SnakeStakeFactory newFactory = new SnakeStakeFactory();
+        
+        vm.expectRevert("Staking token not set");
+        newFactory.createRoom("test-room", entryFee);
     }
     
     function testCreateRoom() public {
@@ -39,6 +66,7 @@ contract SnakeStakeFactoryTest is Test {
         assertEq(room.roomId(), roomId);
         assertEq(room.entryFee(), entryFee);
         assertEq(room.factory(), address(factory));
+        assertEq(address(room.token()), address(token));
     }
     
     function testCannotCreateDuplicateRoom() public {
@@ -69,12 +97,19 @@ contract SnakeStakeFactoryTest is Test {
         address roomAddress = factory.createRoom(roomId, entryFee);
         SnakeStakeRoom room = SnakeStakeRoom(roomAddress);
         
-        // Players join
+        // Approve tokens for players
         vm.prank(player1);
-        room.joinGame{value: entryFee}();
+        token.approve(address(room), entryFee);
         
         vm.prank(player2);
-        room.joinGame{value: entryFee}();
+        token.approve(address(room), entryFee);
+        
+        // Players join
+        vm.prank(player1);
+        room.joinGame();
+        
+        vm.prank(player2);
+        room.joinGame();
         
         // Factory ends game
         factory.endGame(roomId, player1);
@@ -116,12 +151,19 @@ contract SnakeStakeFactoryTest is Test {
         address roomAddress = factory.createRoom(roomId, entryFee);
         SnakeStakeRoom room = SnakeStakeRoom(roomAddress);
         
-        // Players join
+        // Approve tokens for players
         vm.prank(player1);
-        room.joinGame{value: entryFee}();
+        token.approve(address(room), entryFee);
         
         vm.prank(player2);
-        room.joinGame{value: entryFee}();
+        token.approve(address(room), entryFee);
+        
+        // Players join
+        vm.prank(player1);
+        room.joinGame();
+        
+        vm.prank(player2);
+        room.joinGame();
         
         assertEq(room.potSize(), entryFee * 2);
         
@@ -129,11 +171,11 @@ contract SnakeStakeFactoryTest is Test {
         factory.endGame(roomId, player2);
         
         // Winner claims
-        uint256 balanceBefore = player2.balance;
+        uint256 balanceBefore = token.balanceOf(player2);
         vm.prank(player2);
         room.claimPrize();
         
-        assertEq(player2.balance, balanceBefore + (entryFee * 2));
+        assertEq(token.balanceOf(player2), balanceBefore + (entryFee * 2));
         assertEq(room.potSize(), 0);
     }
 }
