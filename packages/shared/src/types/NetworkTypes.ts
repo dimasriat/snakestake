@@ -2,8 +2,9 @@ import { PlayerState, FoodItem, PlayerInput, LeaderboardEntry, Position } from '
 
 // Client to Server messages
 export interface ClientToServerEvents {
-  createRoom: (data: { walletAddress: string; signature: string; message: string; nonce: string; timestamp: number }) => void;
+  createRoom: (data: { walletAddress: string; signature: string; message: string; nonce: string; timestamp: number; entryFee?: number }) => void;
   joinRoom: (data: { roomCode: string; walletAddress: string; signature: string; message: string; nonce: string; timestamp: number }) => void;
+  confirmStake: (data: { transactionHash: string }) => void;
   startGame: () => void;
   input: (data: PlayerInput) => void;
   ping: (timestamp: number) => void;
@@ -11,8 +12,10 @@ export interface ClientToServerEvents {
 
 // Server to Client messages
 export interface ServerToClientEvents {
-  roomCreated: (data: { roomCode: string; isCreator: boolean }) => void;
-  roomJoined: (data: { roomCode: string; playerId: string; gameConfig: any; isCreator: boolean }) => void;
+  roomCreated: (data: { roomCode: string; isCreator: boolean; contractAddress?: string; entryFee?: string }) => void;
+  roomJoined: (data: { roomCode: string; playerId: string; gameConfig: any; isCreator: boolean; contractAddress?: string; entryFee?: string; stakingToken?: string }) => void;
+  playerStaked: (data: { playerId: string; walletAddress: string }) => void;
+  gameEnded: (data: { winner: { playerId: string; walletAddress: string }; contractAddress: string }) => void;
   roomNotFound: () => void;
   roomFull: () => void;
   gameStarted: () => void;

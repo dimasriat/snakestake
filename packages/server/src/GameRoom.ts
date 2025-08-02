@@ -19,6 +19,9 @@ export class GameRoom {
   private foodSpawnAccumulator: number = 0;
   private creatorId: string | null = null;
   private gameStarted: boolean = false;
+  private contractAddress: string | null = null;
+  private entryFee: string | null = null;
+  private playerStakes: Map<string, boolean> = new Map();
   
   constructor(id: string, io: Server<ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData>) {
     this.id = id;
@@ -208,6 +211,42 @@ export class GameRoom {
         isSpecial: f.isSpecial
       }))
     });
+    
+    // Check if we have a winner
+    const winner = this.getWinner();
+    if (winner && this.contractAddress) {
+      console.log(`🏆 Game ended! Winner: ${winner.walletAddress}`);
+      this.io.to(this.id).emit('gameEnded', {
+        winner,
+        contractAddress: this.contractAddress
+      });
+      
+      // Trigger contract to end game
+      this.endGameOnContract(winner.walletAddress);
+    }
+  }
+  
+  private async endGameOnContract(winnerAddress: string) {
+    if (!this.contractAddress) return;
+    
+    try {
+      // Import ContractService to call endGame
+      const { ContractService } = await import('./services/ContractService.js');
+      const contractService = new ContractService();
+      
+      const success = await contractService.endGame(
+        this.contractAddress as any,
+        winnerAddress as any
+      );
+      
+      if (success) {
+        console.log(`✅ Game ended on contract for winner ${winnerAddress}`);
+      } else {
+        console.error(`❌ Failed to end game on contract`);
+      }
+    } catch (error) {
+      console.error(`❌ Error ending game on contract:`, error);
+    }
   }
   
   private spawnInitialFood() {
@@ -370,5 +409,62 @@ export class GameRoom {
   
   canStartGame(playerId: string): boolean {
     return this.isCreator(playerId) && !this.gameStarted;
+  }
+  
+  setContractInfo(contractAddress: string, entryFee: string) {
+    this.contractAddress = contractAddress;
+    this.entryFee = entryFee;
+  }
+  
+  getContractAddress(): string | null {
+    return this.contractAddress;
+  }
+  
+  getEntryFee(): string | null {
+    return this.entryFee;
+  }
+  
+  markPlayerStaked(playerId: string) {
+    this.playerStakes.set(playerId, true);
+    const player = this.players.get(playerId);
+    if (player) {
+      this.io.to(this.id).emit('playerStaked', {
+        playerId,
+        walletAddress: player.walletAddress || ''
+      });
+    }
+  }
+  
+  isPlayerStaked(playerId: string): boolean {
+    return this.playerStakes.get(playerId) || false;
+  }
+  
+  areAllPlayersStaked(): boolean {
+    for (const playerId of this.players.keys()) {
+      if (!this.playerStakes.get(playerId)) {
+        return false;
+      }
+    }
+    return true;
+  }
+  
+  getWinner(): { playerId: string; walletAddress: string } | null {
+    const alivePlayers = Array.from(this.players.values()).filter(p => p.isAlive);
+    if (alivePlayers.length === 1) {
+      const winner = alivePlayers[0];
+      return {
+        playerId: winner.id,
+        walletAddress: winner.walletAddress || ''
+      };
+    }
+    return null;
+  }
+  
+  getRoomId(): string {
+    return this.id;
+  }
+  
+  getPlayer(playerId: string): Player | undefined {
+    return this.players.get(playerId);
   }
 }
