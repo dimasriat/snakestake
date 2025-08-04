@@ -3,6 +3,7 @@ import { ConnectButton } from '@rainbow-me/rainbowkit'
 import { GameCanvas } from './components/GameCanvas'
 import { WalletGate } from './components/WalletGate'
 import { MintButton } from './components/MintButton'
+import { WinnersFeed } from './components/WinnersFeed'
 import { useGameWallet } from './hooks/useGameWallet'
 import { useWalletSignature } from './hooks/useWalletSignature'
 import { setSignatureRequestCallback } from './hooks/useSignatureManager'
@@ -32,6 +33,7 @@ function App() {
           <WalletGate>
             <GameCanvas />
           </WalletGate>
+          <WinnersFeed />
         </div>
       </main>
     </div>
