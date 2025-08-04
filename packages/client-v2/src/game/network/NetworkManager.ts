@@ -115,6 +115,11 @@ export class NetworkManager {
       this.emit('error', message);
     });
     
+    this.socket.on('gameEnded', (data) => {
+      console.log('🏆 Game ended! Winner:', data.winner);
+      this.emit('gameEnded', data);
+    });
+    
     this.socket.on('debugInfo', (data) => {
       console.log('🐞 Debug info:', data);
       this.emit('debugInfo', data);

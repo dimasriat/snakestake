@@ -43,6 +43,10 @@ export class MultiplayerGameScene extends Phaser.Scene {
   private hasWon: boolean = false; // Prevent duplicate victory modals
   private gameEnded: boolean = false; // Track if game has ended (victory or death)
   
+  // Contract and wallet info for claiming prizes
+  private roomContractAddress?: string;
+  private playerWalletAddress?: string;
+  
   // Debug overlay
   private debugContainer!: Phaser.GameObjects.Container;
   private debugText!: Phaser.GameObjects.Text;
@@ -82,6 +86,15 @@ export class MultiplayerGameScene extends Phaser.Scene {
     if (data.networkManager) {
       this.networkManager = data.networkManager;
       console.log('Using existing network manager from room selection');
+    }
+    // Store contract and wallet info if available
+    if (data.contractAddress) {
+      this.roomContractAddress = data.contractAddress;
+      console.log('Room contract address:', this.roomContractAddress);
+    }
+    if (data.walletAddress) {
+      this.playerWalletAddress = data.walletAddress;
+      console.log('Player wallet address:', this.playerWalletAddress);
     }
   }
   
@@ -292,6 +305,47 @@ export class MultiplayerGameScene extends Phaser.Scene {
         reason: 'Network error occurred',
         details: message
       });
+    });
+    
+    this.networkManager.on('gameEnded', (data: any) => {
+      console.log('🏆 Game ended event received:', data);
+      
+      // Mark game as ended to stop input processing
+      this.gameEnded = true;
+      
+      // Check if current player is the winner
+      if (data.winner && data.contractAddress) {
+        const isWinner = data.winner.walletAddress === this.playerWalletAddress || 
+                        data.winner.playerId === this.myPlayerId ||
+                        data.winner.id === this.myPlayerId;
+        
+        console.log('🏆 Winner check:', {
+          winner: data.winner,
+          myWalletAddress: this.playerWalletAddress,
+          myPlayerId: this.myPlayerId,
+          isWinner
+        });
+        
+        if (isWinner && !this.hasWon) {
+          console.log('🎉 You are the winner! Showing claim modal...');
+          this.hasWon = true;
+          this.roomContractAddress = data.contractAddress;
+          
+          // Hide local player visuals since game is over
+          this.hideLocalPlayerVisuals();
+          
+          // Show victory message first, then claim modal
+          this.showGameOverModal('victory', {
+            reason: 'You Won!',
+            showClaimButton: true,
+            contractAddress: data.contractAddress
+          });
+        } else if (!isWinner) {
+          console.log('😔 You did not win. Winner:', data.winner);
+          // Hide any remaining visuals
+          this.hideLocalPlayerVisuals();
+        }
+      }
     });
     
     this.networkManager.on('debugInfo', (data: any) => {
@@ -703,8 +757,8 @@ export class MultiplayerGameScene extends Phaser.Scene {
   }
   
   private checkVictoryCondition(players: any[]) {
-    // Skip if already won or no players data
-    if (this.hasWon || !players || !this.myPlayerId) {
+    // Skip if already won, game ended, or no players data
+    if (this.hasWon || this.gameEnded || !players || !this.myPlayerId) {
       return;
     }
     
@@ -734,17 +788,23 @@ export class MultiplayerGameScene extends Phaser.Scene {
       }
     });
     
-    console.log('🏆 Victory check:', {
-      initialPlayerCount: this.initialPlayerCount,
-      aliveCount,
-      localPlayerAlive: !!localPlayer,
-      alivePlayerIds: alivePlayerIds.map(id => id.substring(0, 8)),
-      hasWon: this.hasWon
-    });
+    // Don't log victory check every frame - too noisy
+    // Only log when conditions might trigger
+    if (aliveCount <= 2) {
+      console.log('🏆 Victory check:', {
+        initialPlayerCount: this.initialPlayerCount,
+        aliveCount,
+        localPlayerAlive: !!localPlayer,
+        alivePlayerIds: alivePlayerIds.map(id => id.substring(0, 8)),
+        hasWon: this.hasWon
+      });
+    }
     
     // Victory condition: local player alive and only 1 total player alive
-    if (localPlayer && aliveCount === 1 && this.initialPlayerCount > 1) {
-      console.log('🏆 VICTORY! Local player is last man standing!');
+    // Note: Server will send gameEnded event for staked games
+    // This is mainly for non-staked games or as a backup
+    if (localPlayer && aliveCount === 1 && this.initialPlayerCount > 1 && !this.roomContractAddress) {
+      console.log('🏆 VICTORY! Local player is last man standing (non-staked game)!');
       this.hasWon = true;
       this.gameEnded = true;
       
@@ -1282,6 +1342,9 @@ export class MultiplayerGameScene extends Phaser.Scene {
       this.gameOverModal.add(rankText);
     }
     
+    // Check if we should show claim button for staked games
+    const showClaimButton = options.showClaimButton && options.contractAddress;
+    
     // Back to Menu button - positioned in world space for reliable clicking
     const buttonX = GameConfig.VIEWPORT_WIDTH / 2;
     // Adjust button position based on content (victory modal has extra content)
@@ -1289,58 +1352,127 @@ export class MultiplayerGameScene extends Phaser.Scene {
       ? GameConfig.VIEWPORT_HEIGHT / 2 + 180 
       : GameConfig.VIEWPORT_HEIGHT / 2 + 150;
     
-    const buttonBg = this.add.rectangle(buttonX, buttonY, 200, 50, 0x4a90e2, 1);
-    buttonBg.setStrokeStyle(3, 0x6bb6ff, 1); // Thicker stroke for visibility
-    buttonBg.setScrollFactor(0).setDepth(1002); // Higher depth than modal
-    
-    // Add unique identifier for debugging
-    const buttonId = `gameOverButton_${Date.now()}`;
-    (buttonBg as any).buttonId = buttonId;
-    
-    console.log(`🔘 Creating button "${buttonId}" at (${buttonX}, ${buttonY}) with depth ${buttonBg.depth}`);
-    
-    buttonBg.setInteractive({ useHandCursor: true });
-    
-    console.log(`🔘 Button made interactive: ${buttonBg.input !== null}`);
-    console.log(`🔘 Button interactive area: ${buttonBg.input?.hitArea?.width}x${buttonBg.input?.hitArea?.height}`);
-    console.log(`🔘 Button cursor enabled: ${(buttonBg.input as any)?.cursor === 'pointer'}`);
-    
-    const buttonText = this.add.text(buttonX, buttonY, 'Back to Menu', {
-      fontSize: '20px',
-      fontFamily: GameConfig.UI_FONT_FAMILY,
-      color: '#ffffff',
-      fontStyle: 'bold'
-    }).setOrigin(0.5).setScrollFactor(0).setDepth(1003); // Highest depth
-    
-    // Store button references for cleanup
-    (this.gameOverModal as any).buttonBg = buttonBg;
-    (this.gameOverModal as any).buttonText = buttonText;
-    
-    // Button interactions with debug logging
-    buttonBg.on('pointerover', () => {
-      console.log(`🔘 Button "${buttonId}" hover - pointerover event fired`);
-      buttonBg.setFillStyle(0x5ba0f2);
-      buttonBg.setScale(1.05);
-      buttonText.setScale(1.05);
-    });
-    
-    buttonBg.on('pointerout', () => {
-      console.log(`🔘 Button "${buttonId}" unhover - pointerout event fired`);
-      buttonBg.setFillStyle(0x4a90e2);
-      buttonBg.setScale(1);
-      buttonText.setScale(1);
-    });
-    
-    buttonBg.on('pointerdown', () => {
-      console.log(`🔘 Button "${buttonId}" clicked - pointerdown event fired`);
-      console.log('🏠 Returning to menu from game over modal');
-      this.returnToMenu();
-    });
-    
-    // Also add click event as backup
-    buttonBg.on('pointerup', () => {
-      console.log(`🔘 Button "${buttonId}" release - pointerup event fired`);
-    });
+    // Create claim prize button for staked game winners
+    if (showClaimButton) {
+      const claimButtonBg = this.add.rectangle(buttonX, buttonY, 200, 50, 0xFFD700, 1); // Gold color for claim
+      claimButtonBg.setStrokeStyle(3, 0xFFFF00, 1);
+      claimButtonBg.setScrollFactor(0).setDepth(1002);
+      claimButtonBg.setInteractive({ useHandCursor: true });
+      
+      const claimButtonText = this.add.text(buttonX, buttonY, 'Claim Prize!', {
+        fontSize: '20px',
+        fontFamily: GameConfig.UI_FONT_FAMILY,
+        color: '#000000',
+        fontStyle: 'bold'
+      }).setOrigin(0.5).setScrollFactor(0).setDepth(1003);
+      
+      // Store references
+      (this.gameOverModal as any).claimButtonBg = claimButtonBg;
+      (this.gameOverModal as any).claimButtonText = claimButtonText;
+      
+      // Claim button interactions
+      claimButtonBg.on('pointerover', () => {
+        claimButtonBg.setScale(1.05);
+        claimButtonText.setScale(1.05);
+      });
+      
+      claimButtonBg.on('pointerout', () => {
+        claimButtonBg.setScale(1);
+        claimButtonText.setScale(1);
+      });
+      
+      claimButtonBg.on('pointerdown', () => {
+        console.log('💰 Claim button clicked - showing claim modal');
+        this.hideGameOverModal();
+        this.showClaimModal(options.contractAddress);
+      });
+      
+      // Also add Back to Menu button below claim button
+      const menuButtonY = buttonY + 60;
+      const menuButtonBg = this.add.rectangle(buttonX, menuButtonY, 200, 40, 0x666666, 1);
+      menuButtonBg.setStrokeStyle(2, 0x999999, 1);
+      menuButtonBg.setScrollFactor(0).setDepth(1002);
+      menuButtonBg.setInteractive({ useHandCursor: true });
+      
+      const menuButtonText = this.add.text(buttonX, menuButtonY, 'Skip (Menu)', {
+        fontSize: '16px',
+        fontFamily: GameConfig.UI_FONT_FAMILY,
+        color: '#ffffff'
+      }).setOrigin(0.5).setScrollFactor(0).setDepth(1003);
+      
+      // Store references
+      (this.gameOverModal as any).menuButtonBg = menuButtonBg;
+      (this.gameOverModal as any).menuButtonText = menuButtonText;
+      
+      menuButtonBg.on('pointerover', () => {
+        menuButtonBg.setScale(1.05);
+        menuButtonText.setScale(1.05);
+      });
+      
+      menuButtonBg.on('pointerout', () => {
+        menuButtonBg.setScale(1);
+        menuButtonText.setScale(1);
+      });
+      
+      menuButtonBg.on('pointerdown', () => {
+        console.log('🏠 Skip claim - returning to menu');
+        this.returnToMenu();
+      });
+    } else {
+      // Normal back to menu button
+      const buttonBg = this.add.rectangle(buttonX, buttonY, 200, 50, 0x4a90e2, 1);
+      buttonBg.setStrokeStyle(3, 0x6bb6ff, 1); // Thicker stroke for visibility
+      buttonBg.setScrollFactor(0).setDepth(1002); // Higher depth than modal
+      
+      // Add unique identifier for debugging
+      const buttonId = `gameOverButton_${Date.now()}`;
+      (buttonBg as any).buttonId = buttonId;
+      
+      console.log(`🔘 Creating button "${buttonId}" at (${buttonX}, ${buttonY}) with depth ${buttonBg.depth}`);
+      
+      buttonBg.setInteractive({ useHandCursor: true });
+      
+      console.log(`🔘 Button made interactive: ${buttonBg.input !== null}`);
+      console.log(`🔘 Button interactive area: ${buttonBg.input?.hitArea?.width}x${buttonBg.input?.hitArea?.height}`);
+      console.log(`🔘 Button cursor enabled: ${(buttonBg.input as any)?.cursor === 'pointer'}`);
+      
+      const buttonText = this.add.text(buttonX, buttonY, 'Back to Menu', {
+        fontSize: '20px',
+        fontFamily: GameConfig.UI_FONT_FAMILY,
+        color: '#ffffff',
+        fontStyle: 'bold'
+      }).setOrigin(0.5).setScrollFactor(0).setDepth(1003); // Highest depth
+      
+      // Store button references for cleanup
+      (this.gameOverModal as any).buttonBg = buttonBg;
+      (this.gameOverModal as any).buttonText = buttonText;
+      
+      // Button interactions with debug logging
+      buttonBg.on('pointerover', () => {
+        console.log(`🔘 Button "${buttonId}" hover - pointerover event fired`);
+        buttonBg.setFillStyle(0x5ba0f2);
+        buttonBg.setScale(1.05);
+        buttonText.setScale(1.05);
+      });
+      
+      buttonBg.on('pointerout', () => {
+        console.log(`🔘 Button "${buttonId}" unhover - pointerout event fired`);
+        buttonBg.setFillStyle(0x4a90e2);
+        buttonBg.setScale(1);
+        buttonText.setScale(1);
+      });
+      
+      buttonBg.on('pointerdown', () => {
+        console.log(`🔘 Button "${buttonId}" clicked - pointerdown event fired`);
+        console.log('🏠 Returning to menu from game over modal');
+        this.returnToMenu();
+      });
+      
+      // Also add click event as backup
+      buttonBg.on('pointerup', () => {
+        console.log(`🔘 Button "${buttonId}" release - pointerup event fired`);
+      });
+    }
     
     // Animate modal entrance
     this.gameOverModal.setScale(0.8);
@@ -1387,6 +1519,10 @@ export class MultiplayerGameScene extends Phaser.Scene {
       // Clean up button elements that are outside the container
       const buttonBg = (this.gameOverModal as any).buttonBg;
       const buttonText = (this.gameOverModal as any).buttonText;
+      const claimButtonBg = (this.gameOverModal as any).claimButtonBg;
+      const claimButtonText = (this.gameOverModal as any).claimButtonText;
+      const menuButtonBg = (this.gameOverModal as any).menuButtonBg;
+      const menuButtonText = (this.gameOverModal as any).menuButtonText;
       
       if (buttonBg) {
         console.log('🧹 Cleaning up button background');
@@ -1399,6 +1535,28 @@ export class MultiplayerGameScene extends Phaser.Scene {
         buttonText.destroy();
       }
       
+      // Clean up claim button if it exists
+      if (claimButtonBg) {
+        console.log('🧹 Cleaning up claim button background');
+        claimButtonBg.removeAllListeners();
+        claimButtonBg.destroy();
+      }
+      if (claimButtonText) {
+        console.log('🧹 Cleaning up claim button text');
+        claimButtonText.destroy();
+      }
+      
+      // Clean up menu button if it exists
+      if (menuButtonBg) {
+        console.log('🧹 Cleaning up menu button background');
+        menuButtonBg.removeAllListeners();
+        menuButtonBg.destroy();
+      }
+      if (menuButtonText) {
+        console.log('🧹 Cleaning up menu button text');
+        menuButtonText.destroy();
+      }
+      
       this.gameOverModal.destroy();
       this.gameOverModal = undefined;
     }
@@ -1406,6 +1564,79 @@ export class MultiplayerGameScene extends Phaser.Scene {
       this.gameOverOverlay.destroy();
       this.gameOverOverlay = undefined;
     }
+  }
+  
+  private showClaimModal(contractAddress: string) {
+    console.log('💰 Showing claim prize modal for contract:', contractAddress);
+    
+    // Create a React root to render the modal
+    const modalContainer = document.createElement('div');
+    modalContainer.id = 'claim-modal-container';
+    document.body.appendChild(modalContainer);
+    
+    // Import and render the ClaimModal component with error handling
+    import('../../components/ClaimModal')
+      .then(({ ClaimModal }) => {
+        // Import all necessary providers and config
+        Promise.all([
+          import('react-dom/client'),
+          import('react'),
+          import('wagmi'),
+          import('@tanstack/react-query'),
+          import('@rainbow-me/rainbowkit'),
+          import('../../config/wagmi')
+        ]).then(([
+          { createRoot },
+          { createElement },
+          { WagmiProvider },
+          { QueryClient, QueryClientProvider },
+          { RainbowKitProvider },
+          { wagmiConfig }
+        ]) => {
+          const root = createRoot(modalContainer);
+          const queryClient = new QueryClient();
+          
+          console.log('✅ React components and providers loaded, rendering claim modal...');
+          
+          // Wrap ClaimModal with all necessary providers
+          root.render(
+            createElement(WagmiProvider, { config: wagmiConfig },
+              createElement(QueryClientProvider, { client: queryClient },
+                createElement(RainbowKitProvider, {},
+                  createElement(ClaimModal, {
+                    isOpen: true,
+                    onClose: () => {
+                      root.unmount();
+                      document.body.removeChild(modalContainer);
+                      // Return to menu after claiming
+                      this.returnToMenu();
+                    },
+                    roomAddress: contractAddress as `0x${string}`,
+                    onClaimComplete: () => {
+                      console.log('✅ Prize claimed successfully!');
+                      // Auto close after successful claim
+                      setTimeout(() => {
+                        root.unmount();
+                        document.body.removeChild(modalContainer);
+                        this.returnToMenu();
+                      }, 3000);
+                    }
+                  })
+                )
+              )
+            )
+          );
+        }).catch(err => {
+          console.error('❌ Failed to import providers:', err);
+          // Still return to menu even if modal fails
+          this.returnToMenu();
+        });
+      })
+      .catch(err => {
+        console.error('❌ Failed to import ClaimModal:', err);
+        // Still return to menu even if modal fails
+        this.returnToMenu();
+      });
   }
   
   private returnToMenu() {

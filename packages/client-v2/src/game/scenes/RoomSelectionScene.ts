@@ -404,10 +404,15 @@ export class RoomSelectionScene extends Phaser.Scene {
     
     this.networkManager.on('gameStarted', () => {
       console.log('🚀 Game started! Transitioning to game scene');
+      // Get wallet address from local storage or game wallet
+      const walletAddress = localStorage.getItem('walletAddress') || '';
+      
       this.scene.start('MultiplayerGameScene', { 
         roomCode: this.currentRoomCode,
         playerName: this.playerName,
-        networkManager: this.networkManager 
+        networkManager: this.networkManager,
+        contractAddress: this.contractAddress,
+        walletAddress: walletAddress
       });
     });
     
