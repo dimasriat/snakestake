@@ -44,7 +44,7 @@ export function useRoomContract(roomAddress?: `0x${string}`) {
       address: roomAddress,
       abi: SNAKE_STAKE_ROOM_ABI,
       functionName: 'joinGame',
-    });
+    } as any);
   };
   
   const claimPrize = () => {
@@ -54,7 +54,7 @@ export function useRoomContract(roomAddress?: `0x${string}`) {
       address: roomAddress,
       abi: SNAKE_STAKE_ROOM_ABI,
       functionName: 'claimPrize',
-    });
+    } as any);
   };
   
   return {

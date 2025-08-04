@@ -74,7 +74,7 @@ export function WinnersFeed() {
   const [activeTab, setActiveTab] = useState<'recent' | 'leaderboard'>('recent');
   const [winners, setWinners] = useState<Winner[]>([]);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
-  const [isLive, setIsLive] = useState(true);
+  const [isLive] = useState(true);
 
   // Initialize with some mock data
   useEffect(() => {

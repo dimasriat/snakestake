@@ -486,7 +486,7 @@ export class MultiplayerGameScene extends Phaser.Scene {
     
     // Remove disconnected players
     const playersToRemove: string[] = [];
-    this.players.forEach((player, id) => {
+    this.players.forEach((_player, id) => {
       if (!playersData.find(p => p.id === id)) {
         console.log(`🗑️ Removing disconnected player: ${id}`);
         playersToRemove.push(id);
@@ -838,7 +838,7 @@ export class MultiplayerGameScene extends Phaser.Scene {
     }
     
     // Hide all local player body segments
-    this.localPlayerBody.forEach((sprite, index) => {
+    this.localPlayerBody.forEach((sprite) => {
       if (sprite) {
         sprite.setVisible(false);
       }
@@ -918,7 +918,7 @@ export class MultiplayerGameScene extends Phaser.Scene {
   }
   
   
-  private showConnectionError(message: string, showReconnectButton: boolean = false) {
+  private _showConnectionError(message: string, showReconnectButton: boolean = false) {
     // Remove existing error UI
     this.hideConnectionError();
     
@@ -1333,13 +1333,6 @@ export class MultiplayerGameScene extends Phaser.Scene {
         color: '#ffdd44'
       }).setOrigin(0.5);
       this.gameOverModal.add(opponentsText);
-    } else if (this.finalRank > 0 && this.totalPlayers > 1) {
-      const rankText = this.add.text(0, statsY + lineHeight * 3, `Final Rank: #${this.finalRank} / ${this.totalPlayers}`, {
-        fontSize: '20px',
-        fontFamily: GameConfig.UI_FONT_FAMILY,
-        color: '#ffdd44'
-      }).setOrigin(0.5);
-      this.gameOverModal.add(rankText);
     }
     
     // Check if we should show claim button for staked games
@@ -1385,38 +1378,6 @@ export class MultiplayerGameScene extends Phaser.Scene {
         console.log('💰 Claim button clicked - showing claim modal');
         this.hideGameOverModal();
         this.showClaimModal(options.contractAddress);
-      });
-      
-      // Also add Back to Menu button below claim button
-      const menuButtonY = buttonY + 60;
-      const menuButtonBg = this.add.rectangle(buttonX, menuButtonY, 200, 40, 0x666666, 1);
-      menuButtonBg.setStrokeStyle(2, 0x999999, 1);
-      menuButtonBg.setScrollFactor(0).setDepth(1002);
-      menuButtonBg.setInteractive({ useHandCursor: true });
-      
-      const menuButtonText = this.add.text(buttonX, menuButtonY, 'Skip (Menu)', {
-        fontSize: '16px',
-        fontFamily: GameConfig.UI_FONT_FAMILY,
-        color: '#ffffff'
-      }).setOrigin(0.5).setScrollFactor(0).setDepth(1003);
-      
-      // Store references
-      (this.gameOverModal as any).menuButtonBg = menuButtonBg;
-      (this.gameOverModal as any).menuButtonText = menuButtonText;
-      
-      menuButtonBg.on('pointerover', () => {
-        menuButtonBg.setScale(1.05);
-        menuButtonText.setScale(1.05);
-      });
-      
-      menuButtonBg.on('pointerout', () => {
-        menuButtonBg.setScale(1);
-        menuButtonText.setScale(1);
-      });
-      
-      menuButtonBg.on('pointerdown', () => {
-        console.log('🏠 Skip claim - returning to menu');
-        this.returnToMenu();
       });
     } else {
       // Normal back to menu button
@@ -1602,7 +1563,7 @@ export class MultiplayerGameScene extends Phaser.Scene {
           root.render(
             createElement(WagmiProvider, { config: wagmiConfig },
               createElement(QueryClientProvider, { client: queryClient },
-                createElement(RainbowKitProvider, {},
+                createElement(RainbowKitProvider, { children:
                   createElement(ClaimModal, {
                     isOpen: true,
                     onClose: () => {
@@ -1622,7 +1583,7 @@ export class MultiplayerGameScene extends Phaser.Scene {
                       }, 3000);
                     }
                   })
-                )
+                })
               )
             )
           );

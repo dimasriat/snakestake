@@ -38,19 +38,19 @@ export class MenuScene extends Phaser.Scene {
     });
 
 
-    // Create Room button
-    const createRoomButton = this.add.rectangle(
+    // Quick Matchmaking button
+    const quickMatchButton = this.add.rectangle(
       GameConfig.VIEWPORT_WIDTH / 2,
       GameConfig.VIEWPORT_HEIGHT / 2 - 60,
       250,
       50,
-      GameConfig.COLORS.SNAKE_BODY
+      0x00FF88  // Green color for quick match
     ).setInteractive({ useHandCursor: true });
 
-    const createRoomText = this.add.text(
+    const quickMatchText = this.add.text(
       GameConfig.VIEWPORT_WIDTH / 2,
       GameConfig.VIEWPORT_HEIGHT / 2 - 60,
-      'CREATE ROOM',
+      'QUICK MATCHMAKING',
       {
         fontSize: '24px',
         fontFamily: GameConfig.UI_FONT_FAMILY,
@@ -58,19 +58,19 @@ export class MenuScene extends Phaser.Scene {
       }
     ).setOrigin(0.5);
     
-    // Create Staked Room button
-    const createStakedRoomButton = this.add.rectangle(
+    // Create Custom Room button (formerly Staked Room)
+    const createCustomRoomButton = this.add.rectangle(
       GameConfig.VIEWPORT_WIDTH / 2,
       GameConfig.VIEWPORT_HEIGHT / 2,
       250,
       50,
-      0xFFD700  // Gold color for staked rooms
+      0xFFD700  // Gold color for custom rooms
     ).setInteractive({ useHandCursor: true });
 
-    const createStakedRoomText = this.add.text(
+    const createCustomRoomText = this.add.text(
       GameConfig.VIEWPORT_WIDTH / 2,
       GameConfig.VIEWPORT_HEIGHT / 2,
-      'CREATE STAKED ROOM',
+      'CREATE CUSTOM ROOM',
       {
         fontSize: '24px',
         fontFamily: GameConfig.UI_FONT_FAMILY,
@@ -99,8 +99,8 @@ export class MenuScene extends Phaser.Scene {
     ).setOrigin(0.5);
 
     // Button hover effects
-    [createRoomButton, createStakedRoomButton, joinRoomButton].forEach((button, index) => {
-      const texts = [createRoomText, createStakedRoomText, joinRoomText];
+    [quickMatchButton, createCustomRoomButton, joinRoomButton].forEach((button, index) => {
+      const texts = [quickMatchText, createCustomRoomText, joinRoomText];
       const text = texts[index];
       
       button.on('pointerover', () => {
@@ -114,13 +114,13 @@ export class MenuScene extends Phaser.Scene {
       });
     });
 
-    createRoomButton.on('pointerdown', () => {
-      console.log('🏠 CREATE ROOM button clicked - starting RoomSelectionScene');
-      this.scene.start('RoomSelectionScene', { mode: 'create', staked: false });
+    quickMatchButton.on('pointerdown', () => {
+      console.log('🎮 QUICK MATCHMAKING button clicked - starting MatchmakingScene');
+      this.scene.start('MatchmakingScene');
     });
     
-    createStakedRoomButton.on('pointerdown', () => {
-      console.log('💰 CREATE STAKED ROOM button clicked - starting RoomSelectionScene with stakes');
+    createCustomRoomButton.on('pointerdown', () => {
+      console.log('💰 CREATE CUSTOM ROOM button clicked - starting RoomSelectionScene with stakes');
       this.scene.start('RoomSelectionScene', { mode: 'create', staked: true });
     });
 

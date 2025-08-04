@@ -58,7 +58,7 @@ export function useApproveToken(tokenAddress?: `0x${string}`, spender?: `0x${str
       abi: ERC20_ABI,
       functionName: 'approve',
       args: [spender, parseEther(amount)],
-    });
+    } as any);
   };
   
   return {

@@ -56,9 +56,12 @@ export class Food {
     }
 
     const foodItem: FoodItem = {
+      id: Math.random().toString(36).substr(2, 9),
       x,
       y,
       value,
+      size: isSpecial ? 10 : 8,
+      color: isSpecial ? 0xffd700 : 0x00ff00,
       isSpecial,
       sprite
     };

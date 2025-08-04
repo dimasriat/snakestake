@@ -15,8 +15,7 @@ export function MintButton() {
     writeContract,
     data: hash,
     isPending,
-    isError,
-    error
+    isError
   } = useWriteContract();
   
   const { 
@@ -42,7 +41,7 @@ export function MintButton() {
       abi: ERC20_ABI,
       functionName: 'mint',
       args: [address, parseEther('1000')] // Mint 1000 tokens
-    });
+    } as any);
   };
   
   if (!isConnected) return null;

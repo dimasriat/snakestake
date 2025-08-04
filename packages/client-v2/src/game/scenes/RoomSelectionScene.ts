@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import { NetworkManager } from '../network/NetworkManager';
-import { GAME_CONSTANTS } from '@snakestake/shared';
 import { GameConfig } from '../utils/GameConfig';
 
 export class RoomSelectionScene extends Phaser.Scene {
@@ -341,7 +340,7 @@ export class RoomSelectionScene extends Phaser.Scene {
         this.stakeButtonText.setVisible(true);
         
         // Show stake modal immediately for consistent behavior
-        this.showStakeModal(data.contractAddress, this.stakingToken, data.entryFee);
+        this.showStakeModal(data.contractAddress, this.stakingToken || '', data.entryFee);
       }
       this.roomCodeDisplay.setText(roomText).setVisible(true);
       this.statusText.setText('Waiting for players...');
@@ -368,7 +367,7 @@ export class RoomSelectionScene extends Phaser.Scene {
         
         // Show stake modal for everyone who needs to stake
         console.log('💰 Room requires staking. Showing stake modal...');
-        this.showStakeModal(data.contractAddress, this.stakingToken, data.entryFee);
+        this.showStakeModal(data.contractAddress, this.stakingToken || '', data.entryFee);
       }
       
       this.roomCodeDisplay.setText(roomText).setVisible(true);
@@ -513,7 +512,7 @@ export class RoomSelectionScene extends Phaser.Scene {
           root.render(
             createElement(WagmiProvider, { config: wagmiConfig },
               createElement(QueryClientProvider, { client: queryClient },
-                createElement(RainbowKitProvider, {},
+                createElement(RainbowKitProvider, { children: 
                   createElement(StakeModal, {
                 isOpen: true,
                 onClose: () => {
@@ -542,7 +541,7 @@ export class RoomSelectionScene extends Phaser.Scene {
                   document.body.removeChild(modalContainer);
                 }
               })
-                )
+                })
               )
             )
           );

@@ -1,0 +1,31 @@
+# Netlify deployment configuration for SnakeStake client
+
+[build]
+  # Directory to change to before starting a build
+  base = "packages/client-v2/"
+  
+  # Directory that contains the deploy-ready files
+  publish = "dist/"
+  
+  # Build command
+  command = "pnpm build"
+
+# Headers for all routes
+[[headers]]
+  for = "/*"
+  [headers.values]
+    # Security headers
+    X-Frame-Options = "SAMEORIGIN"
+    X-Content-Type-Options = "nosniff"
+    X-XSS-Protection = "1; mode=block"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+
+# SPA redirect rule
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# Environment variable configuration
+[build.environment]
+  NODE_VERSION = "18"

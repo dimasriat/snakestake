@@ -1,6 +1,5 @@
 import React, { useEffect, useRef } from 'react';
 import { PhaserGameManager } from '../game/PhaserGame';
-import { GameConfig } from '../game/utils/GameConfig';
 
 interface GameCanvasProps {
   width?: number;

@@ -8,13 +8,14 @@ export class NetworkManager {
   private connected: boolean = false;
   private playerId: string | null = null;
   private callbacks: Map<string, Function[]> = new Map();
-  private pendingJoinRequest: string | null = null;
   private connectionTimeout: NodeJS.Timeout | null = null;
   private pendingRoomOperation: { type: 'create' | 'join'; data: any } | null = null;
   
-  constructor(serverUrl: string = 'http://localhost:3004') {
-    console.log('🔌 Attempting to connect to server:', serverUrl);
-    this.socket = io(serverUrl, {
+  constructor(serverUrl?: string) {
+    // Use environment variable, fallback to parameter, then to localhost
+    const url = serverUrl || import.meta.env.VITE_SERVER_URL || 'http://localhost:3004';
+    console.log('🔌 Attempting to connect to server:', url);
+    this.socket = io(url, {
       timeout: 10000, // 10 second timeout
       transports: ['websocket', 'polling'] // Try websocket first, fallback to polling
     });
@@ -302,8 +303,15 @@ export class NetworkManager {
     this.clearConnectionTimeout();
     this.connected = false;
     this.playerId = null;
-    this.pendingJoinRequest = null;
     this.pendingRoomOperation = null;
     this.socket.disconnect();
+  }
+  
+  removeAllListeners(event?: string) {
+    if (event) {
+      this.callbacks.delete(event);
+    } else {
+      this.callbacks.clear();
+    }
   }
 }
