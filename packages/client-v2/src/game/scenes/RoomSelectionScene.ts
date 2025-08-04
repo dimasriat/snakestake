@@ -28,6 +28,7 @@ export class RoomSelectionScene extends Phaser.Scene {
   private stakeButton!: Phaser.GameObjects.Rectangle;
   private stakeButtonText!: Phaser.GameObjects.Text;
   private hasStaked: boolean = false;
+  private isModalShowing: boolean = false;
   
   constructor() {
     super({ key: 'RoomSelectionScene' });
@@ -45,6 +46,8 @@ export class RoomSelectionScene extends Phaser.Scene {
     this.isCreator = false;
     this.contractAddress = undefined;
     this.stakingToken = undefined;
+    this.hasStaked = false; // Reset stake state for clean session
+    this.isModalShowing = false; // Reset modal state
     
     console.log(`RoomSelectionScene initialized in ${this.mode} mode for player ${this.playerName}, staked: ${this.isStakedRoom}`);
   }
@@ -337,10 +340,8 @@ export class RoomSelectionScene extends Phaser.Scene {
         this.stakeButton.setVisible(true);
         this.stakeButtonText.setVisible(true);
         
-        // Wait a bit for the room to be fully created before showing stake modal
-        setTimeout(() => {
-          this.showStakeModal(data.contractAddress, this.stakingToken, data.entryFee);
-        }, 1000);
+        // Show stake modal immediately for consistent behavior
+        this.showStakeModal(data.contractAddress, this.stakingToken, data.entryFee);
       }
       this.roomCodeDisplay.setText(roomText).setVisible(true);
       this.statusText.setText('Waiting for players...');
@@ -451,12 +452,27 @@ export class RoomSelectionScene extends Phaser.Scene {
   private showStakeModal(contractAddress: string, tokenAddress: string, entryFee: string) {
     console.log('💰 Showing stake modal for room:', contractAddress, 'Token:', tokenAddress, 'Fee:', entryFee);
     
+    // Prevent duplicate modals
+    if (this.isModalShowing) {
+      console.log('⚠️ Modal already showing, skipping duplicate');
+      return;
+    }
+    
+    // Don't show modal if already staked
+    if (this.hasStaked) {
+      console.log('✅ Already staked, skipping modal');
+      return;
+    }
+    
     // Validate inputs
     if (!contractAddress || !entryFee) {
       console.error('❌ Invalid stake modal parameters:', { contractAddress, tokenAddress, entryFee });
       this.statusText.setText('Error: Missing contract information').setColor('#ff0000');
       return;
     }
+    
+    // Mark modal as showing
+    this.isModalShowing = true;
     
     // Get the actual token address from environment or use the one from server
     const actualTokenAddress = tokenAddress || '0x4ce9dF90640F4BfCd45278fab76378AF049D29d0';
@@ -501,6 +517,8 @@ export class RoomSelectionScene extends Phaser.Scene {
                   createElement(StakeModal, {
                 isOpen: true,
                 onClose: () => {
+                  console.log('🔒 Stake modal closed');
+                  this.isModalShowing = false; // Reset modal state
                   root.unmount();
                   document.body.removeChild(modalContainer);
                   // Show stake button again if not staked
@@ -515,6 +533,7 @@ export class RoomSelectionScene extends Phaser.Scene {
                 onStakeComplete: (txHash: string) => {
                   console.log('✅ Stake complete, confirming to server:', txHash);
                   this.hasStaked = true;
+                  this.isModalShowing = false; // Reset modal state
                   this.networkManager.confirmStake(txHash);
                   this.statusText.setText('Stake confirmed! Waiting for game to start...').setColor('#00ff00');
                   this.stakeButton.setVisible(false);
@@ -529,6 +548,7 @@ export class RoomSelectionScene extends Phaser.Scene {
           );
         }).catch(err => {
           console.error('❌ Failed to import providers:', err);
+          this.isModalShowing = false; // Reset modal state on error
           this.statusText.setText('Error loading stake interface - use button to stake').setColor('#ff0000');
           // Show stake button as fallback
           this.stakeButton.setVisible(true);
@@ -537,6 +557,7 @@ export class RoomSelectionScene extends Phaser.Scene {
       })
       .catch(err => {
         console.error('❌ Failed to import StakeModal:', err);
+        this.isModalShowing = false; // Reset modal state on error
         this.statusText.setText('Error loading stake interface - use button to stake').setColor('#ff0000');
         // Show stake button as fallback
         this.stakeButton.setVisible(true);
@@ -606,6 +627,10 @@ export class RoomSelectionScene extends Phaser.Scene {
   
   shutdown() {
     console.log('RoomSelectionScene shutting down - cleaning up resources');
+    
+    // Reset modal state
+    this.isModalShowing = false;
+    this.hasStaked = false;
     
     // Clean up specific keyboard handler
     if (this.keyboardHandler) {
