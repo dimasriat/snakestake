@@ -41,7 +41,7 @@ export class MenuScene extends Phaser.Scene {
     // Create Room button
     const createRoomButton = this.add.rectangle(
       GameConfig.VIEWPORT_WIDTH / 2,
-      GameConfig.VIEWPORT_HEIGHT / 2 - 30,
+      GameConfig.VIEWPORT_HEIGHT / 2 - 60,
       250,
       50,
       GameConfig.COLORS.SNAKE_BODY
@@ -49,7 +49,7 @@ export class MenuScene extends Phaser.Scene {
 
     const createRoomText = this.add.text(
       GameConfig.VIEWPORT_WIDTH / 2,
-      GameConfig.VIEWPORT_HEIGHT / 2 - 30,
+      GameConfig.VIEWPORT_HEIGHT / 2 - 60,
       'CREATE ROOM',
       {
         fontSize: '24px',
@@ -57,11 +57,31 @@ export class MenuScene extends Phaser.Scene {
         color: GameConfig.UI_TEXT
       }
     ).setOrigin(0.5);
+    
+    // Create Staked Room button
+    const createStakedRoomButton = this.add.rectangle(
+      GameConfig.VIEWPORT_WIDTH / 2,
+      GameConfig.VIEWPORT_HEIGHT / 2,
+      250,
+      50,
+      0xFFD700  // Gold color for staked rooms
+    ).setInteractive({ useHandCursor: true });
+
+    const createStakedRoomText = this.add.text(
+      GameConfig.VIEWPORT_WIDTH / 2,
+      GameConfig.VIEWPORT_HEIGHT / 2,
+      'CREATE STAKED ROOM',
+      {
+        fontSize: '24px',
+        fontFamily: GameConfig.UI_FONT_FAMILY,
+        color: '#000000'  // Black text on gold
+      }
+    ).setOrigin(0.5);
 
     // Join Room button
     const joinRoomButton = this.add.rectangle(
       GameConfig.VIEWPORT_WIDTH / 2,
-      GameConfig.VIEWPORT_HEIGHT / 2 + 30,
+      GameConfig.VIEWPORT_HEIGHT / 2 + 60,
       250,
       50,
       0x0088ff
@@ -69,7 +89,7 @@ export class MenuScene extends Phaser.Scene {
 
     const joinRoomText = this.add.text(
       GameConfig.VIEWPORT_WIDTH / 2,
-      GameConfig.VIEWPORT_HEIGHT / 2 + 30,
+      GameConfig.VIEWPORT_HEIGHT / 2 + 60,
       'JOIN ROOM',
       {
         fontSize: '24px',
@@ -79,8 +99,8 @@ export class MenuScene extends Phaser.Scene {
     ).setOrigin(0.5);
 
     // Button hover effects
-    [createRoomButton, joinRoomButton].forEach((button, index) => {
-      const texts = [createRoomText, joinRoomText];
+    [createRoomButton, createStakedRoomButton, joinRoomButton].forEach((button, index) => {
+      const texts = [createRoomText, createStakedRoomText, joinRoomText];
       const text = texts[index];
       
       button.on('pointerover', () => {
@@ -96,7 +116,12 @@ export class MenuScene extends Phaser.Scene {
 
     createRoomButton.on('pointerdown', () => {
       console.log('🏠 CREATE ROOM button clicked - starting RoomSelectionScene');
-      this.scene.start('RoomSelectionScene', { mode: 'create' });
+      this.scene.start('RoomSelectionScene', { mode: 'create', staked: false });
+    });
+    
+    createStakedRoomButton.on('pointerdown', () => {
+      console.log('💰 CREATE STAKED ROOM button clicked - starting RoomSelectionScene with stakes');
+      this.scene.start('RoomSelectionScene', { mode: 'create', staked: true });
     });
 
     joinRoomButton.on('pointerdown', () => {

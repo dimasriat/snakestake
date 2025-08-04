@@ -95,7 +95,8 @@ export class GameServer {
           roomCode, 
           isCreator: true,
           contractAddress: contractAddress || undefined,
-          entryFee: entryFeeStr
+          entryFee: entryFeeStr,
+          stakingToken: this.contractService.getStakingTokenAddress() || undefined
         });
         
         // Send joined confirmation

@@ -25,3 +25,23 @@ export interface WalletConnection {
   isConnected: boolean;
   chainId?: number;
 }
+
+// Snake game types
+export interface Position {
+  x: number;
+  y: number;
+}
+
+export interface SnakeSegment extends Position {
+  size?: number;
+  sprite?: Phaser.GameObjects.Arc;
+}
+
+export interface FoodItem extends Position {
+  id: string;
+  value: number;
+  size: number;
+  color: number;
+  isSpecial: boolean;
+  sprite?: Phaser.GameObjects.Arc;
+}

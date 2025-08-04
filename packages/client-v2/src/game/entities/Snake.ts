@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { SnakeSegment, Position } from '../types';
+import type { SnakeSegment, Position } from '../types';
 import { GameConfig } from '../utils/GameConfig';
 
 export class Snake {

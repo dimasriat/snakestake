@@ -137,7 +137,7 @@ export class NetworkManager {
     }
   }
   
-  async createRoom() {
+  async createRoom(entryFee?: number) {
     const walletState = getWalletState();
     if (!walletState.address) {
       console.error('❌ Cannot create room: wallet not connected');
@@ -145,7 +145,7 @@ export class NetworkManager {
       return;
     }
     
-    console.log('🏠 Creating room for wallet:', walletState.shortAddress);
+    console.log('🏠 Creating room for wallet:', walletState.shortAddress, 'Entry fee:', entryFee || 0);
     
     // Request signature
     try {
@@ -161,11 +161,12 @@ export class NetworkManager {
         signature: signatureData.signature,
         message: signatureData.message,
         nonce: signatureData.nonce,
-        timestamp: signatureData.timestamp
+        timestamp: signatureData.timestamp,
+        entryFee: entryFee || 0
       };
       
       if (this.connected) {
-        console.log('📤 Sending create room request with signature');
+        console.log('📤 Sending create room request with signature and entry fee:', entryFee || 0);
         this.socket.emit('createRoom', roomData);
       } else {
         console.log('⏳ Connection not ready, queuing create room request');
@@ -243,6 +244,15 @@ export class NetworkManager {
   ping() {
     if (this.connected) {
       this.socket.emit('ping', Date.now());
+    }
+  }
+  
+  confirmStake(transactionHash: string) {
+    if (this.connected) {
+      console.log('💰 Confirming stake transaction:', transactionHash);
+      this.socket.emit('confirmStake', { transactionHash });
+    } else {
+      console.error('❌ Cannot confirm stake: not connected');
     }
   }
   

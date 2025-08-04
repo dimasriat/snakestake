@@ -11,6 +11,10 @@ export class RoomSelectionScene extends Phaser.Scene {
   private currentRoomCode: string = '';
   private isCreator: boolean = false;
   private keyboardHandler?: (event: KeyboardEvent) => void;
+  private isStakedRoom: boolean = false;
+  private entryFee: number = 100; // Default 100 SNAKE tokens
+  private contractAddress?: string;
+  private stakingToken?: string;
   
   // UI Elements
   private titleText!: Phaser.GameObjects.Text;
@@ -21,6 +25,9 @@ export class RoomSelectionScene extends Phaser.Scene {
   private startGameButtonText!: Phaser.GameObjects.Text;
   private backButton!: Phaser.GameObjects.Rectangle;
   private backButtonText!: Phaser.GameObjects.Text;
+  private stakeButton!: Phaser.GameObjects.Rectangle;
+  private stakeButtonText!: Phaser.GameObjects.Text;
+  private hasStaked: boolean = false;
   
   constructor() {
     super({ key: 'RoomSelectionScene' });
@@ -28,6 +35,7 @@ export class RoomSelectionScene extends Phaser.Scene {
   
   init(data: any) {
     this.mode = data.mode || 'create';
+    this.isStakedRoom = data.staked || false;
     this.playerName = data.playerName || localStorage.getItem('playerName') || `Player${Math.floor(Math.random() * 1000)}`;
     localStorage.setItem('playerName', this.playerName);
     
@@ -35,8 +43,10 @@ export class RoomSelectionScene extends Phaser.Scene {
     this.roomCodeInput = '';
     this.currentRoomCode = '';
     this.isCreator = false;
+    this.contractAddress = undefined;
+    this.stakingToken = undefined;
     
-    console.log(`RoomSelectionScene initialized in ${this.mode} mode for player ${this.playerName}`);
+    console.log(`RoomSelectionScene initialized in ${this.mode} mode for player ${this.playerName}, staked: ${this.isStakedRoom}`);
   }
   
   create() {
@@ -144,6 +154,27 @@ export class RoomSelectionScene extends Phaser.Scene {
       }
     ).setOrigin(0.5).setVisible(false);
     
+    // Stake button (hidden initially, shown when contract address exists)
+    this.stakeButton = this.add.rectangle(
+      GameConfig.VIEWPORT_WIDTH / 2,
+      320,
+      200,
+      50,
+      0xFFD700  // Gold color for staking
+    ).setInteractive({ useHandCursor: true }).setVisible(false);
+    
+    this.stakeButtonText = this.add.text(
+      GameConfig.VIEWPORT_WIDTH / 2,
+      320,
+      'STAKE TO PLAY',
+      {
+        fontSize: '20px',
+        fontFamily: GameConfig.UI_FONT_FAMILY,
+        color: '#000000',
+        fontStyle: 'bold'
+      }
+    ).setOrigin(0.5).setVisible(false);
+    
     // Back button
     this.backButton = this.add.rectangle(
       100,
@@ -194,6 +225,32 @@ export class RoomSelectionScene extends Phaser.Scene {
     
     this.startGameButton.on('pointerdown', () => {
       this.startGame();
+    });
+    
+    // Stake button
+    this.stakeButton.on('pointerover', () => {
+      this.stakeButton.setScale(1.05);
+      this.stakeButtonText.setScale(1.05);
+    });
+    
+    this.stakeButton.on('pointerout', () => {
+      this.stakeButton.setScale(1);
+      this.stakeButtonText.setScale(1);
+    });
+    
+    this.stakeButton.on('pointerdown', () => {
+      if (this.contractAddress) {
+        console.log('Manual stake button clicked');
+        // Use stakingToken if available, otherwise use fallback
+        const tokenAddress = this.stakingToken || 
+          import.meta.env.VITE_TOKEN_ADDRESS || 
+          '0x0E376F9a367BD9148d97F4195b017E78999fB554';
+        this.showStakeModal(
+          this.contractAddress, 
+          tokenAddress,
+          this.entryFee.toString()
+        );
+      }
     });
     
     // Back button
@@ -262,21 +319,58 @@ export class RoomSelectionScene extends Phaser.Scene {
     });
     
     this.networkManager.on('roomCreated', (data: any) => {
-      console.log('🏠 Room created:', data.roomCode, 'isCreator:', data.isCreator);
+      console.log('🏠 Room created:', data.roomCode, 'isCreator:', data.isCreator, 'contract:', data.contractAddress);
       this.currentRoomCode = data.roomCode;
       this.isCreator = data.isCreator;
+      this.contractAddress = data.contractAddress;
+      this.stakingToken = data.stakingToken || import.meta.env.VITE_TOKEN_ADDRESS || '0x0E376F9a367BD9148d97F4195b017E78999fB554';
       this.titleText.setText('Room Created!');
-      this.roomCodeDisplay.setText(`Room Code: ${data.roomCode}`).setVisible(true);
+      
+      let roomText = `Room Code: ${data.roomCode}`;
+      if (data.contractAddress && data.entryFee) {
+        roomText += `\nEntry Fee: ${data.entryFee} SNAKE`;
+        this.entryFee = parseInt(data.entryFee);
+        // Creator also needs to stake
+        console.log('💰 Created staked room. Creator needs to stake too!');
+        
+        // Show stake button as backup
+        this.stakeButton.setVisible(true);
+        this.stakeButtonText.setVisible(true);
+        
+        // Wait a bit for the room to be fully created before showing stake modal
+        setTimeout(() => {
+          this.showStakeModal(data.contractAddress, this.stakingToken, data.entryFee);
+        }, 1000);
+      }
+      this.roomCodeDisplay.setText(roomText).setVisible(true);
       this.statusText.setText('Waiting for players...');
       this.showStartButton();
     });
     
     this.networkManager.on('roomJoined', (data: any) => {
-      console.log('🚪 Joined room:', data.roomCode, 'isCreator:', data.isCreator);
+      console.log('🚪 Joined room:', data.roomCode, 'isCreator:', data.isCreator, 'contract:', data.contractAddress);
       this.currentRoomCode = data.roomCode;
       this.isCreator = data.isCreator;
+      this.contractAddress = data.contractAddress;
+      this.stakingToken = data.stakingToken || import.meta.env.VITE_TOKEN_ADDRESS || '0x0E376F9a367BD9148d97F4195b017E78999fB554';
+      
       this.titleText.setText('Joined Room!');
-      this.roomCodeDisplay.setText(`Room Code: ${data.roomCode}`).setVisible(true);
+      
+      let roomText = `Room Code: ${data.roomCode}`;
+      if (data.contractAddress && data.entryFee) {
+        roomText += `\nEntry Fee: ${data.entryFee} SNAKE`;
+        this.entryFee = parseInt(data.entryFee);
+        
+        // Show stake button as backup
+        this.stakeButton.setVisible(true);
+        this.stakeButtonText.setVisible(true);
+        
+        // Show stake modal for everyone who needs to stake
+        console.log('💰 Room requires staking. Showing stake modal...');
+        this.showStakeModal(data.contractAddress, this.stakingToken, data.entryFee);
+      }
+      
+      this.roomCodeDisplay.setText(roomText).setVisible(true);
       this.roomCodeInputDisplay.setVisible(false);
       this.statusText.setText(this.isCreator ? 'Ready to start!' : 'Waiting for host to start...');
       this.showStartButton();
@@ -321,12 +415,113 @@ export class RoomSelectionScene extends Phaser.Scene {
       console.error('❌ Network error:', message);
       this.statusText.setText(message).setColor('#ff0000');
     });
+    
+    this.networkManager.on('playerStaked', (data: any) => {
+      console.log('💰 Player staked:', data);
+      if (data.playerId === this.networkManager.getPlayerId()) {
+        this.hasStaked = true;
+        this.stakeButton.setVisible(false);
+        this.stakeButtonText.setVisible(false);
+        this.statusText.setText('Stake confirmed! Waiting for other players...').setColor('#00ff00');
+      }
+    });
+    
+    this.networkManager.on('allPlayersStaked', () => {
+      console.log('✅ All players have staked!');
+      this.statusText.setText('All players ready! Host can start the game.').setColor('#00ff00');
+      this.stakeButton.setVisible(false);
+      this.stakeButtonText.setVisible(false);
+    });
   }
   
   private async createRoom() {
-    console.log('🏠 Creating room with wallet connection');
+    console.log('🏠 Creating room with wallet connection, staked:', this.isStakedRoom);
     this.statusText.setText('Please sign message to verify wallet...').setColor('#ffff00');
-    await this.networkManager.createRoom();
+    
+    // Pass entry fee if this is a staked room
+    const entryFee = this.isStakedRoom ? this.entryFee : 0;
+    await this.networkManager.createRoom(entryFee);
+  }
+  
+  private showStakeModal(contractAddress: string, tokenAddress: string, entryFee: string) {
+    console.log('💰 Showing stake modal for room:', contractAddress, 'Token:', tokenAddress, 'Fee:', entryFee);
+    
+    // Validate inputs
+    if (!contractAddress || !entryFee) {
+      console.error('❌ Invalid stake modal parameters:', { contractAddress, tokenAddress, entryFee });
+      this.statusText.setText('Error: Missing contract information').setColor('#ff0000');
+      return;
+    }
+    
+    // Get the actual token address from environment or use the one from server
+    const actualTokenAddress = tokenAddress || '0x0E376F9a367BD9148d97F4195b017E78999fB554';
+    
+    // Create a React root to render the modal
+    const modalContainer = document.createElement('div');
+    modalContainer.id = 'stake-modal-container';
+    document.body.appendChild(modalContainer);
+    
+    // Import and render the StakeModal component with error handling
+    import('../../components/StakeModal')
+      .then(({ StakeModal }) => {
+        import('react-dom/client').then(({ createRoot }) => {
+          const root = createRoot(modalContainer);
+          
+          import('react').then(({ createElement }) => {
+            console.log('✅ React components loaded, rendering stake modal...');
+            
+            // Keep stake button visible as backup
+            // Only hide it when stake is actually complete
+            
+            root.render(
+              createElement(StakeModal, {
+                isOpen: true,
+                onClose: () => {
+                  root.unmount();
+                  document.body.removeChild(modalContainer);
+                  // Show stake button again if not staked
+                  if (!this.hasStaked && this.contractAddress) {
+                    this.stakeButton.setVisible(true);
+                    this.stakeButtonText.setVisible(true);
+                  }
+                },
+                roomAddress: contractAddress as `0x${string}`,
+                tokenAddress: actualTokenAddress as `0x${string}`,
+                entryFee: entryFee,
+                onStakeComplete: (txHash: string) => {
+                  console.log('✅ Stake complete, confirming to server:', txHash);
+                  this.hasStaked = true;
+                  this.networkManager.confirmStake(txHash);
+                  this.statusText.setText('Stake confirmed! Waiting for game to start...').setColor('#00ff00');
+                  this.stakeButton.setVisible(false);
+                  this.stakeButtonText.setVisible(false);
+                  root.unmount();
+                  document.body.removeChild(modalContainer);
+                }
+              })
+            );
+          }).catch(err => {
+            console.error('❌ Failed to import React:', err);
+            this.statusText.setText('Error loading stake interface - use button to stake').setColor('#ff0000');
+            // Show stake button as fallback
+            this.stakeButton.setVisible(true);
+            this.stakeButtonText.setVisible(true);
+          });
+        }).catch(err => {
+          console.error('❌ Failed to import ReactDOM:', err);
+          this.statusText.setText('Error loading stake interface - use button to stake').setColor('#ff0000');
+          // Show stake button as fallback
+          this.stakeButton.setVisible(true);
+          this.stakeButtonText.setVisible(true);
+        });
+      })
+      .catch(err => {
+        console.error('❌ Failed to import StakeModal:', err);
+        this.statusText.setText('Error loading stake interface - use button to stake').setColor('#ff0000');
+        // Show stake button as fallback
+        this.stakeButton.setVisible(true);
+        this.stakeButtonText.setVisible(true);
+      });
   }
   
   private async joinRoom() {

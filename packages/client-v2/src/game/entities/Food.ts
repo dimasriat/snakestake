@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { FoodItem } from '../types';
+import type { FoodItem } from '../types';
 import { GameConfig } from '../utils/GameConfig';
 
 export class Food {

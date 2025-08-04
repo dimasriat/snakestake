@@ -12,7 +12,7 @@ export interface ClientToServerEvents {
 
 // Server to Client messages
 export interface ServerToClientEvents {
-  roomCreated: (data: { roomCode: string; isCreator: boolean; contractAddress?: string; entryFee?: string }) => void;
+  roomCreated: (data: { roomCode: string; isCreator: boolean; contractAddress?: string; entryFee?: string; stakingToken?: string }) => void;
   roomJoined: (data: { roomCode: string; playerId: string; gameConfig: any; isCreator: boolean; contractAddress?: string; entryFee?: string; stakingToken?: string }) => void;
   playerStaked: (data: { playerId: string; walletAddress: string }) => void;
   gameEnded: (data: { winner: { playerId: string; walletAddress: string }; contractAddress: string }) => void;
