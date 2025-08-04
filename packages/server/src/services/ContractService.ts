@@ -2,19 +2,19 @@ import { createPublicClient, createWalletClient, http, parseEther, formatEther, 
 import { privateKeyToAccount } from 'viem/accounts';
 import { SNAKE_STAKE_FACTORY_ABI, SNAKE_STAKE_ROOM_ABI, ERC20_ABI } from '../contracts/abis.js';
 
-// Chain configuration for Etherlink testnet
-const etherlinkTestnet = {
-  id: 128123,
-  name: 'Etherlink Testnet',
+// Chain configuration for Etherlink mainnet
+const etherlinkMainnet = {
+  id: 42793,
+  name: 'Etherlink Mainnet',
   nativeCurrency: { name: 'XTZ', symbol: 'XTZ', decimals: 18 },
   rpcUrls: {
-    default: { http: ['https://node.ghostnet.etherlink.com'] },
-    public: { http: ['https://node.ghostnet.etherlink.com'] },
+    default: { http: ['https://node.mainnet.etherlink.com'] },
+    public: { http: ['https://node.mainnet.etherlink.com'] },
   },
   blockExplorers: {
     default: {
-      name: 'Etherlink Testnet Explorer',
-      url: 'https://testnet.explorer.etherlink.com',
+      name: 'Etherlink Explorer',
+      url: 'https://explorer.etherlink.com',
     },
   },
 } as const;
@@ -27,7 +27,7 @@ export class ContractService {
   private stakingToken: Address | null = null;
   
   constructor() {
-    const rpcUrl = process.env.ETHERLINK_RPC_URL || etherlinkTestnet.rpcUrls.default.http[0];
+    const rpcUrl = process.env.ETHERLINK_RPC_URL || etherlinkMainnet.rpcUrls.default.http[0];
     const privateKey = process.env.PRIVATE_KEY;
     
     if (!privateKey) {
@@ -41,7 +41,7 @@ export class ContractService {
     
     // Initialize viem clients
     this.publicClient = createPublicClient({
-      chain: etherlinkTestnet,
+      chain: etherlinkMainnet,
       transport: http(rpcUrl),
     });
     
@@ -49,7 +49,7 @@ export class ContractService {
     
     this.walletClient = createWalletClient({
       account: this.account,
-      chain: etherlinkTestnet,
+      chain: etherlinkMainnet,
       transport: http(rpcUrl),
     });
     
