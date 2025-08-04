@@ -77,9 +77,9 @@ export function MintButton() {
     >
       {isPending ? 'Waiting...' :
        isConfirming ? 'Minting...' :
-       hasMinted ? '✅ Minted 1000 SNAKE!' :
+       hasMinted ? '✅ Minted 1000 USDC!' :
        isError ? 'Error! Try again' :
-       'Mint 1000 SNAKE'}
+       'Mint 1000 USDC'}
     </button>
   );
 }

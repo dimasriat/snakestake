@@ -59,7 +59,7 @@ export function ClaimModal({
         
         <div style={{ marginBottom: '20px' }}>
           <p style={{ fontSize: '24px', margin: '10px 0' }}>You Won!</p>
-          <p style={{ fontSize: '20px' }}>Prize: <strong>{potSize} SNAKE</strong></p>
+          <p style={{ fontSize: '20px' }}>Prize: <strong>{potSize} USDC</strong></p>
         </div>
         
         {!isSuccess ? (

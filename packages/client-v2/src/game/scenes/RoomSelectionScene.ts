@@ -12,7 +12,7 @@ export class RoomSelectionScene extends Phaser.Scene {
   private isCreator: boolean = false;
   private keyboardHandler?: (event: KeyboardEvent) => void;
   private isStakedRoom: boolean = false;
-  private entryFee: number = 100; // Default 100 SNAKE tokens
+  private entryFee: number = 100; // Default 100 USDC
   private contractAddress?: string;
   private stakingToken?: string;
   
@@ -244,7 +244,7 @@ export class RoomSelectionScene extends Phaser.Scene {
         // Use stakingToken if available, otherwise use fallback
         const tokenAddress = this.stakingToken || 
           import.meta.env.VITE_TOKEN_ADDRESS || 
-          '0x0E376F9a367BD9148d97F4195b017E78999fB554';
+          '0x4ce9dF90640F4BfCd45278fab76378AF049D29d0';
         this.showStakeModal(
           this.contractAddress, 
           tokenAddress,
@@ -323,12 +323,12 @@ export class RoomSelectionScene extends Phaser.Scene {
       this.currentRoomCode = data.roomCode;
       this.isCreator = data.isCreator;
       this.contractAddress = data.contractAddress;
-      this.stakingToken = data.stakingToken || import.meta.env.VITE_TOKEN_ADDRESS || '0x0E376F9a367BD9148d97F4195b017E78999fB554';
+      this.stakingToken = data.stakingToken || import.meta.env.VITE_TOKEN_ADDRESS || '0x4ce9dF90640F4BfCd45278fab76378AF049D29d0';
       this.titleText.setText('Room Created!');
       
       let roomText = `Room Code: ${data.roomCode}`;
       if (data.contractAddress && data.entryFee) {
-        roomText += `\nEntry Fee: ${data.entryFee} SNAKE`;
+        roomText += `\nEntry Fee: ${data.entryFee} USDC`;
         this.entryFee = parseInt(data.entryFee);
         // Creator also needs to stake
         console.log('💰 Created staked room. Creator needs to stake too!');
@@ -352,13 +352,13 @@ export class RoomSelectionScene extends Phaser.Scene {
       this.currentRoomCode = data.roomCode;
       this.isCreator = data.isCreator;
       this.contractAddress = data.contractAddress;
-      this.stakingToken = data.stakingToken || import.meta.env.VITE_TOKEN_ADDRESS || '0x0E376F9a367BD9148d97F4195b017E78999fB554';
+      this.stakingToken = data.stakingToken || import.meta.env.VITE_TOKEN_ADDRESS || '0x4ce9dF90640F4BfCd45278fab76378AF049D29d0';
       
       this.titleText.setText('Joined Room!');
       
       let roomText = `Room Code: ${data.roomCode}`;
       if (data.contractAddress && data.entryFee) {
-        roomText += `\nEntry Fee: ${data.entryFee} SNAKE`;
+        roomText += `\nEntry Fee: ${data.entryFee} USDC`;
         this.entryFee = parseInt(data.entryFee);
         
         // Show stake button as backup
@@ -459,7 +459,7 @@ export class RoomSelectionScene extends Phaser.Scene {
     }
     
     // Get the actual token address from environment or use the one from server
-    const actualTokenAddress = tokenAddress || '0x0E376F9a367BD9148d97F4195b017E78999fB554';
+    const actualTokenAddress = tokenAddress || '0x4ce9dF90640F4BfCd45278fab76378AF049D29d0';
     
     // Create a React root to render the modal
     const modalContainer = document.createElement('div');
