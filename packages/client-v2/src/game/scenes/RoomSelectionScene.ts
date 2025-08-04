@@ -464,17 +464,36 @@ export class RoomSelectionScene extends Phaser.Scene {
     // Import and render the StakeModal component with error handling
     import('../../components/StakeModal')
       .then(({ StakeModal }) => {
-        import('react-dom/client').then(({ createRoot }) => {
+        // Import all necessary providers and config
+        Promise.all([
+          import('react-dom/client'),
+          import('react'),
+          import('wagmi'),
+          import('@tanstack/react-query'),
+          import('@rainbow-me/rainbowkit'),
+          import('../../config/wagmi')
+        ]).then(([
+          { createRoot },
+          { createElement },
+          { WagmiProvider },
+          { QueryClient, QueryClientProvider },
+          { RainbowKitProvider },
+          { wagmiConfig }
+        ]) => {
           const root = createRoot(modalContainer);
+          const queryClient = new QueryClient();
           
-          import('react').then(({ createElement }) => {
-            console.log('✅ React components loaded, rendering stake modal...');
-            
-            // Keep stake button visible as backup
-            // Only hide it when stake is actually complete
-            
-            root.render(
-              createElement(StakeModal, {
+          console.log('✅ React components and providers loaded, rendering stake modal...');
+          
+          // Keep stake button visible as backup
+          // Only hide it when stake is actually complete
+          
+          // Wrap StakeModal with all necessary providers
+          root.render(
+            createElement(WagmiProvider, { config: wagmiConfig },
+              createElement(QueryClientProvider, { client: queryClient },
+                createElement(RainbowKitProvider, {},
+                  createElement(StakeModal, {
                 isOpen: true,
                 onClose: () => {
                   root.unmount();
@@ -499,16 +518,12 @@ export class RoomSelectionScene extends Phaser.Scene {
                   document.body.removeChild(modalContainer);
                 }
               })
-            );
-          }).catch(err => {
-            console.error('❌ Failed to import React:', err);
-            this.statusText.setText('Error loading stake interface - use button to stake').setColor('#ff0000');
-            // Show stake button as fallback
-            this.stakeButton.setVisible(true);
-            this.stakeButtonText.setVisible(true);
-          });
+                )
+              )
+            )
+          );
         }).catch(err => {
-          console.error('❌ Failed to import ReactDOM:', err);
+          console.error('❌ Failed to import providers:', err);
           this.statusText.setText('Error loading stake interface - use button to stake').setColor('#ff0000');
           // Show stake button as fallback
           this.stakeButton.setVisible(true);
