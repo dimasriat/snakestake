@@ -22,6 +22,7 @@ export function StakeModal({
 }: StakeModalProps) {
   const { address } = useAccount();
   const [step, setStep] = useState<'approve' | 'stake' | 'done'>('approve');
+  const [isRefetchingAllowance, setIsRefetchingAllowance] = useState(false);
   
   const { balance, symbol } = useStakeToken(tokenAddress);
   const { allowance, refetchAllowance } = useTokenAllowance(tokenAddress, address, roomAddress);
@@ -41,25 +42,44 @@ export function StakeModal({
     hash: stakeHash
   } = useRoomContract(roomAddress);
   
+  // Check initial allowance and set step accordingly
   useEffect(() => {
-    if (parseFloat(allowance) >= parseFloat(entryFee)) {
-      setStep('stake');
+    // Only check on initial mount or when modal opens
+    if (isOpen && !isApproveSuccess && !isStakeSuccess) {
+      if (parseFloat(allowance) >= parseFloat(entryFee)) {
+        setStep('stake');
+      }
     }
-  }, [allowance, entryFee]);
+  }, [isOpen, allowance, entryFee, isApproveSuccess, isStakeSuccess]);
   
+  // Handle approval success
   useEffect(() => {
     if (isApproveSuccess) {
-      refetchAllowance();
+      // Immediately move to stake step after successful approval
+      console.log('✅ Approval successful, moving to stake step');
       setStep('stake');
+      
+      // Also refetch allowance for UI consistency (but don't wait for it)
+      setIsRefetchingAllowance(true);
+      refetchAllowance().finally(() => {
+        setIsRefetchingAllowance(false);
+      });
     }
   }, [isApproveSuccess, refetchAllowance]);
   
+  // Handle stake success
   useEffect(() => {
     if (isStakeSuccess && stakeHash) {
+      console.log('✅ Stake successful, transaction hash:', stakeHash);
       setStep('done');
       onStakeComplete(stakeHash);
+      
+      // Auto-close modal after showing success message
+      setTimeout(() => {
+        onClose();
+      }, 2000);
     }
-  }, [isStakeSuccess, stakeHash, onStakeComplete]);
+  }, [isStakeSuccess, stakeHash, onStakeComplete, onClose]);
   
   if (!isOpen) return null;
   
@@ -126,7 +146,7 @@ export function StakeModal({
                   }}
                 >
                   {isApproving ? 'Waiting for wallet...' :
-                   isApproveTxConfirming ? 'Confirming...' :
+                   isApproveTxConfirming ? 'Confirming approval...' :
                    'Approve'}
                 </button>
               </>
@@ -135,24 +155,37 @@ export function StakeModal({
             {step === 'stake' && (
               <>
                 <p style={{ marginBottom: '10px' }}>Step 2: Stake tokens to join</p>
-                <button
-                  onClick={joinGame}
-                  disabled={isStaking || isStakeTxConfirming}
-                  style={{
+                {isRefetchingAllowance ? (
+                  <div style={{
                     width: '100%',
                     padding: '10px',
-                    backgroundColor: '#2196F3',
+                    backgroundColor: '#555',
                     color: 'white',
-                    border: 'none',
                     borderRadius: '5px',
-                    cursor: isStaking || isStakeTxConfirming ? 'not-allowed' : 'pointer',
-                    opacity: isStaking || isStakeTxConfirming ? 0.5 : 1
-                  }}
-                >
-                  {isStaking ? 'Waiting for wallet...' :
-                   isStakeTxConfirming ? 'Confirming...' :
-                   'Stake & Join'}
-                </button>
+                    textAlign: 'center'
+                  }}>
+                    Preparing stake...
+                  </div>
+                ) : (
+                  <button
+                    onClick={joinGame}
+                    disabled={isStaking || isStakeTxConfirming}
+                    style={{
+                      width: '100%',
+                      padding: '10px',
+                      backgroundColor: '#2196F3',
+                      color: 'white',
+                      border: 'none',
+                      borderRadius: '5px',
+                      cursor: isStaking || isStakeTxConfirming ? 'not-allowed' : 'pointer',
+                      opacity: isStaking || isStakeTxConfirming ? 0.5 : 1
+                    }}
+                  >
+                    {isStaking ? 'Waiting for wallet...' :
+                     isStakeTxConfirming ? 'Confirming stake...' :
+                     'Stake & Join'}
+                  </button>
+                )}
               </>
             )}
             
@@ -164,6 +197,8 @@ export function StakeModal({
                 textAlign: 'center'
               }}>
                 ✅ Successfully staked! You're in the game!
+                <br />
+                <small style={{ opacity: 0.8 }}>Closing automatically...</small>
               </div>
             )}
           </div>
